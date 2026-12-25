@@ -16,7 +16,9 @@ const PERMS = {
 };
 let session = null;
 export const current = () => session;
-export const can = perm => !!session && (PERMS[perm] ? PERMS[perm].includes(session.role) : true);
+export const can = perm => !!session && (PERMS[perm] ? PERMS[perm].includes(session.role) : true) && (perm !== 'settings.view' || accessOf(session).settings);
+// สิทธิ์เมนูตั้งค่า (ต้องตรงกับ accessOf_ ใน backend/Auth.gs): Manager เปิด/ปิดรายคน ไม่เคยตั้ง = เปิด
+const accessOf = u => ({ settings: u.role === 'admin' || (u.role === 'manager' && (u.access?.settings ?? u.settings) !== false) });
 
 // ---------- hash (ต้องเหมือน backend/Auth.gs) ----------
 async function sha256hex(s) {
@@ -31,7 +33,7 @@ export async function hashPassword(pw, salt, iter = APP.hashIterations) {
 export function randomString(n = 10, chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789') {
   const a = crypto.getRandomValues(new Uint32Array(n)); return [...a].map(x => chars[x % chars.length]).join('');
 }
-const norm = e => String(e || '').trim().toLowerCase();
+const norm = e => String(e || '').replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\u00AD]/g, '').trim().toLowerCase();
 
 // ---------- session ----------
 const SKEY = 'mappms.session';
@@ -46,7 +48,7 @@ export function restore() {
   saveSession(null); return null;
 }
 function makeSession(u, token, offline = false) {
-  return { email: u.email, name: u.name, role: u.role, mustChange: !!u.mustChange, token, offline,
+  return { email: u.email, name: u.name, role: u.role, access: accessOf(u), mustChange: !!u.mustChange, token, offline,
     exp: new Date(Date.now() + APP.sessionHours * 3600e3).toISOString() };
 }
 export function logout() { saveSession(null); }
@@ -114,7 +116,7 @@ export async function changePassword(oldPw, newPw) {
 
 // ---------- จัดการผู้ใช้ (Administrator เท่านั้น) ----------
 function guard() { if (!can('users.manage')) throw new Error('ไม่มีสิทธิ์จัดการผู้ใช้'); }
-const publicUser = u => ({ email: u.email, name: u.name, role: u.role, mustChange: !!u.mustChange, active: u.active !== false, lastLogin: u.lastLogin || '' });
+const publicUser = u => ({ email: u.email, name: u.name, role: u.role, access: accessOf(u), mustChange: !!u.mustChange, active: u.active !== false, lastLogin: u.lastLogin || '' });
 
 export async function listUsers() {
   guard();
@@ -135,9 +137,28 @@ export async function addUser({ email, name, role }) {
 export async function updateUser(email, patch) {
   guard();
   if (email === session.email && (patch.role && patch.role !== 'admin' || patch.active === false)) throw new Error('ไม่สามารถลดสิทธิ์หรือปิดบัญชีของตัวเองได้');
-  if (isServerMode()) return api.call('updateUser', { email, patch });
-  const u = db.get('users', email); await db.put('users', { ...u, ...patch }, { silent: true });
+  if (isServerMode()) {
+    const r = await api.call('updateUser', { email, patch });
+    if (patch.access?.settings === false && r.access?.settings !== false) throw new Error(OLD_SERVER);   // โค้ดเก่าไม่รู้จักสิทธิ์นี้
+    return r;
+  }
+  const u = db.get('users', email), { access, ...rest } = patch;
+  await db.put('users', { ...u, ...rest, ...(access ? { settings: access.settings } : {}) }, { silent: true });
 }
+const OLD_SERVER = 'ต้องอัปเดตโค้ด Apps Script (Auth.gs, Code.gs, Store.gs) แล้ว Deploy เวอร์ชันใหม่ก่อน จึงใช้คำสั่งนี้ได้';
+// ลบบัญชีที่ปิดใช้งานแล้ว (เพิ่มอีเมลเดิมกลับมาใหม่ได้)
+export async function deleteUser(email) {
+  guard();
+  if (email === session.email) throw new Error('ไม่สามารถลบบัญชีของตัวเองได้');
+  if (isServerMode()) {
+    try { return await api.call('deleteUser', { email }); }
+    catch (e) { throw /ไม่รู้จักคำสั่ง/.test(e.message) ? new Error(OLD_SERVER) : e; }
+  }
+  const u = db.get('users', email); if (!u) throw new Error('ไม่พบผู้ใช้');
+  if (u.active !== false) throw new Error('ต้องปิดบัญชีก่อนจึงจะลบได้');
+  await db.hardRemove('users', email);
+}
+export const sameEmail = (a, b) => norm(a) === norm(b);
 export async function resetPassword(email) {
   guard();
   if (isServerMode()) return (await api.call('resetPassword', { email })).tempPassword;

@@ -1,4 +1,4 @@
-// จัดการผู้ใช้ (Administrator เท่านั้น): เพิ่มผู้ใช้ + รหัสชั่วคราว, เปลี่ยนระดับ, รีเซ็ตรหัส, ปิดบัญชี
+// จัดการผู้ใช้ (Administrator เท่านั้น): เพิ่มผู้ใช้ + รหัสชั่วคราว, เปลี่ยนระดับ, รีเซ็ตรหัส, ปิดบัญชี, ลบบัญชีที่ปิดแล้ว, เปิด/ปิดเมนูตั้งค่าของ Manager
 import * as auth from '../core/auth.js';
 import { isServerMode } from '../core/config.js';
 import { esc, toast, openModal, closeModal, confirmBox, thDate } from '../core/ui.js';
@@ -42,23 +42,43 @@ export default {
     let list;
     try { list = await auth.listUsers(); }
     catch (e) { el.querySelector('#ul').innerHTML = `<p>${esc(e.message)}</p>${isServerMode() ? '<p class="note">การจัดการผู้ใช้ต้องออนไลน์</p>' : ''}`; return; }
-    const me = auth.current().email;
-    el.querySelector('#ul').outerHTML = `<div class="scroll"><table class="tbl"><thead><tr><th>อีเมล</th><th>ชื่อ</th><th>ระดับ</th><th>สถานะ</th><th>เข้าใช้ล่าสุด</th><th></th></tr></thead><tbody>
-      ${list.map(u => `<tr data-u="${esc(u.email)}"><td>${esc(u.email)}${u.email === me ? ' <span class="pill info">คุณ</span>' : ''}</td><td>${esc(u.name)}</td>
+    const me = auth.current().email, on = list.filter(u => u.active), off = list.filter(u => !u.active);
+    const dup = u => (list.some(x => x !== u && auth.sameEmail(x.email, u.email)) ? ' <span class="pill warn" title="มีบัญชีอีเมลนี้มากกว่า 1 แถว ปิดบัญชีแถวที่ไม่ใช้แล้วกดลบได้">อีเมลซ้ำ</span>' : '');
+    const row = u => `<tr data-u="${esc(u.email)}"><td>${esc(u.email)}${u.email === me ? ' <span class="pill info">คุณ</span>' : ''}${dup(u)}</td><td>${esc(u.name)}</td>
         <td><select class="input" data-role ${u.email === me ? 'disabled' : ''}>${Object.entries(auth.ROLES).map(([k, v]) => `<option value="${k}" ${k === u.role ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+        <td>${u.role === 'manager' ? `<label class="usw" title="เปิด = Manager คนนี้ใช้เมนูตั้งค่าได้"><input type="checkbox" role="switch" aria-label="เมนูตั้งค่าของ ${esc(u.email)}" data-settings ${u.access.settings !== false ? 'checked' : ''}><span></span></label>` : `<span class="note">${u.role === 'admin' ? 'ใช้ได้เสมอ' : '-'}</span>`}</td>
         <td>${!u.active ? '<span class="pill idle">ปิดใช้งาน</span>' : u.mustChange ? '<span class="pill warn">รอตั้งรหัสใหม่</span>' : '<span class="pill ok">ใช้งาน</span>'}</td>
         <td>${u.lastLogin ? thDate(u.lastLogin) : '-'}</td>
-        <td>${u.email === me ? '' : `<button class="btn sm" data-reset>รีเซ็ตรหัส</button> <button class="btn sm ${u.active ? 'danger' : ''}" data-toggle>${u.active ? 'ปิดบัญชี' : 'เปิดบัญชี'}</button>`}</td></tr>`).join('')}
-      </tbody></table></div>`;
+        <td>${u.email === me ? '' : u.active ? `<button class="btn sm" data-reset>รีเซ็ตรหัส</button> <button class="btn sm danger" data-toggle>ปิดบัญชี</button>`
+    : '<button class="btn sm" data-toggle>เปิดบัญชี</button> <button class="btn sm danger" data-del>🗑 ลบ</button>'}</td></tr>`;
+    const table = l => `<div class="scroll"><table class="tbl"><thead><tr><th>อีเมล</th><th>ชื่อ</th><th>ระดับ</th><th>เมนูตั้งค่า</th><th>สถานะ</th><th>เข้าใช้ล่าสุด</th><th></th></tr></thead><tbody>${l.map(row).join('')}</tbody></table></div>`;
+    el.querySelector('#ul').outerHTML = `<style>
+      .usw{position:relative;display:inline-block;width:46px;height:26px;cursor:pointer}.usw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
+      .usw span{position:absolute;inset:0;background:#c5cfd9;border-radius:20px;transition:.2s}.usw span::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+      .usw input:checked+span{background:var(--brand)}.usw input:checked+span::after{left:23px}.usw input:focus-visible+span{outline:2px solid var(--brand);outline-offset:2px}.usw input:disabled+span{opacity:.5}</style>
+      ${table(on)}
+      <p class="note">สวิตช์ "เมนูตั้งค่า" ใช้กำหนดว่า Manager แต่ละคนเข้าเมนูตั้งค่าได้หรือไม่ · เมนูจะเปลี่ยนเมื่อผู้ใช้คนนั้นเข้าสู่ระบบครั้งถัดไป</p>
+      ${off.length ? `<details id="offl" style="margin-top:16px" ${this.openOff ? 'open' : ''}><summary style="cursor:pointer;font-weight:700;padding:8px 0">บัญชีที่ปิดใช้งาน (${off.length})</summary>${table(off)}</details>` : ''}`;
+    el.querySelector('#offl')?.addEventListener('toggle', e => { this.openOff = e.target.open; });
     el.querySelectorAll('tr[data-u]').forEach(tr => {
       const email = tr.dataset.u, u = list.find(x => x.email === email);
-      tr.querySelector('[data-role]').onchange = async e => { try { await auth.updateUser(email, { role: e.target.value }); toast('เปลี่ยนระดับแล้ว'); } catch (x) { toast(x.message); re(); } };
+      tr.querySelector('[data-role]').onchange = async e => { try { await auth.updateUser(email, { role: e.target.value }); toast('เปลี่ยนระดับแล้ว'); re(); } catch (x) { toast(x.message); re(); } };
       tr.querySelector('[data-reset]')?.addEventListener('click', async () => {
         if (!await confirmBox(`รีเซ็ตรหัสผ่านของ ${email}?`, 'รีเซ็ต')) return;
         try { showTemp(email, await auth.resetPassword(email)); re(); } catch (x) { toast(x.message); }
       });
       tr.querySelector('[data-toggle]')?.addEventListener('click', async () => {
-        try { await auth.updateUser(email, { active: !u.active }); re(); } catch (x) { toast(x.message); }
+        if (u.active && !await confirmBox(`ปิดบัญชี ${email}? ผู้ใช้จะเข้าสู่ระบบไม่ได้ และบัญชีจะย้ายไปอยู่ในรายการ "บัญชีที่ปิดใช้งาน"`, 'ปิดบัญชี')) return;
+        try { await auth.updateUser(email, { active: !u.active }); toast(u.active ? 'ปิดบัญชีแล้ว — อยู่ในรายการ "บัญชีที่ปิดใช้งาน" ด้านล่าง' : 'เปิดบัญชีแล้ว', 3500); re(); } catch (x) { toast(x.message); }
+      });
+      tr.querySelector('[data-settings]')?.addEventListener('change', async e => {
+        const c = e.target; c.disabled = true;
+        try { await auth.updateUser(email, { access: { settings: c.checked } }); toast(c.checked ? 'เปิดเมนูตั้งค่าให้แล้ว' : 'ปิดเมนูตั้งค่าแล้ว'); } catch (x) { toast(x.message, 5000); }
+        re();
+      });
+      tr.querySelector('[data-del]')?.addEventListener('click', async () => {
+        if (!await confirmBox(`ลบบัญชี ${email} (${u.name}) ออกจากรายชื่อ? กู้บัญชีคืนไม่ได้ ต้องเพิ่มผู้ใช้ใหม่`, 'ลบบัญชี')) return;
+        try { await auth.deleteUser(email); toast('ลบบัญชีแล้ว'); re(); } catch (x) { toast(x.message, 5000); }
       });
     });
   },
