@@ -16,9 +16,18 @@ const PERMS = {
 };
 let session = null;
 export const current = () => session;
-export const can = perm => !!session && (PERMS[perm] ? PERMS[perm].includes(session.role) : true) && (perm !== 'settings.view' || accessOf(session).settings);
-// สิทธิ์เมนูตั้งค่า (ต้องตรงกับ accessOf_ ใน backend/Auth.gs): Manager เปิด/ปิดรายคน ไม่เคยตั้ง = เปิด
-const accessOf = u => ({ settings: u.role === 'admin' || (u.role === 'manager' && (u.access?.settings ?? u.settings) !== false) });
+export const can = perm => !!session && (PERMS[perm] ? PERMS[perm].includes(session.role) : true) && (perm !== 'settings.view' || accessOf(session).settings.length > 0);
+// ส่วนของเมนูตั้งค่าที่ผู้ใช้คนนี้ใช้ได้ (Administrator = ทุกส่วน)
+export const canSetting = part => !!session && accessOf(session).settings.includes(part);
+// ส่วนของเมนูตั้งค่าที่เปิด/ปิดให้ Manager รายคน (ต้องตรงกันระหว่างแอปกับ backend/Auth.gs)
+// ค่าที่เก็บ: [ส่วนที่เปิด] · false = ปิดทั้งเมนู · ไม่เคยตั้งหรือ true (แบบเดิม) = ทุกส่วนที่ Manager เคยใช้ได้ (ไม่รวมจัดการห้อง/คลัง)
+export const SETTINGS_PARTS = ['rates', 'property', 'google', 'line', 'rooms', 'backup'];
+export function settingsOf(role, v) {
+  if (role === 'admin') return [...SETTINGS_PARTS];
+  if (role !== 'manager' || v === false) return [];
+  return SETTINGS_PARTS.filter(x => (Array.isArray(v) ? v.includes(x) : x !== 'rooms'));
+}
+const accessOf = u => ({ settings: settingsOf(u.role, u.access?.settings ?? u.settings) });
 
 // ---------- hash (ต้องเหมือน backend/Auth.gs) ----------
 async function sha256hex(s) {
@@ -139,7 +148,8 @@ export async function updateUser(email, patch) {
   if (email === session.email && (patch.role && patch.role !== 'admin' || patch.active === false)) throw new Error('ไม่สามารถลดสิทธิ์หรือปิดบัญชีของตัวเองได้');
   if (isServerMode()) {
     const r = await api.call('updateUser', { email, patch });
-    if (patch.access?.settings === false && r.access?.settings !== false) throw new Error(OLD_SERVER);   // โค้ดเก่าไม่รู้จักสิทธิ์นี้
+    const sv = r.access?.settings;
+    if (patch.access?.settings === false && !(sv === false || (Array.isArray(sv) && !sv.length))) throw new Error(OLD_SERVER);   // โค้ดเก่าไม่รู้จักสิทธิ์นี้
     return r;
   }
   const u = db.get('users', email), { access, ...rest } = patch;

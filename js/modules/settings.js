@@ -74,13 +74,14 @@ export default {
   id: 'settings', title: 'ตั้งค่า', icon: '⚙️', perm: 'settings.view',
   async render(el, nav) {
     const rt = M.rates(), p = M.property(), admin = auth.can('rooms.manage');
+    const roomsOk = admin || auth.canSetting('rooms');
     const auto = await sync.autoUpload();
     const links = db.all('lineLinks');
     const lineAdmin = auth.current()?.role === 'admin';   // server ให้แก้ข้อมูล LINE ได้เฉพาะ Administrator
     el.innerHTML = `
-    <div class="top"><h2>ตั้งค่า</h2><span class="note">เวอร์ชัน ${APP.version}</span></div>
+    <div class="top"><h2>ตั้งค่า</h2>${admin ? '<button class="btn" id="mgrParts">👤 เลือกส่วนที่ Manager ใช้ได้</button>' : ''}<span class="note">เวอร์ชัน ${APP.version}</span></div>
     <div class="grid2">
-      <div class="card"><b>อัตราค่าบริการ</b>
+      <div class="card" data-part="rates"><b>อัตราค่าบริการ</b>
         <form class="form" style="margin-top:12px">
           <label>ค่าน้ำ (บาท/หน่วย)</label><input id="water" type="number" step="0.5" value="${rt.water}">
           <label>ค่าไฟ (บาท/หน่วย)</label><input id="elec" type="number" step="0.5" value="${rt.elec}">
@@ -96,7 +97,7 @@ export default {
         <p class="note">มีผลกับบิลที่สร้างใหม่ · ห้องที่มีอัตราเฉพาะ (เช่น Kiosk 103) หรือยกเว้นขั้นต่ำ ตั้งที่ "จัดการห้อง"</p>
         <div class="form-acts"><button class="btn pri" id="saveRates">บันทึกอัตรา</button></div></div>
 
-      <div class="card"><b>ข้อมูลอาคาร (แสดงบนบิล)</b>
+      <div class="card" data-part="property"><b>ข้อมูลอาคาร (แสดงบนบิล)</b>
         <form class="form" style="margin-top:12px">
           <label>ชื่ออาคาร</label><input id="pname" value="${esc(p.name)}">
           <label>ชื่ออังกฤษ</label><input id="pnameen" value="${esc(p.nameEn)}">
@@ -111,7 +112,7 @@ export default {
         </form>
         <div class="form-acts"><button class="btn pri" id="saveProp">บันทึก</button></div></div>
 
-      <div class="card"><b>เชื่อม Google Sheets / Drive</b>
+      <div class="card" data-part="google"><b>เชื่อม Google Sheets / Drive</b>
         <p class="note">วาง URL ของ Web App ที่ได้จากการ Deploy Apps Script (ดูขั้นตอนใน docs/SETUP.md)</p>
         <div class="toolbar"><input class="input" id="apiurl" style="flex:1;min-width:220px" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(getApiUrl())}" ${admin ? '' : 'disabled'}>
           ${admin ? '<button class="btn" id="testApi">ทดสอบ</button><button class="btn pri" id="saveApi">บันทึก</button>' : ''}</div>
@@ -119,23 +120,24 @@ export default {
         <p class="note">ถ้าปิด ข้อมูลจะรอในเครื่องจนกว่าจะกด "☁️ อัปโหลด" ที่แถบด้านบน</p>
         ${admin ? '<div class="form-acts"><button class="btn" id="pushAll">อัปโหลดข้อมูลทั้งหมดในเครื่องขึ้น Google Sheet</button></div>' : ''}</div>
 
-      <div class="card"><b>LINE OA</b> <span class="pill ${links.length ? 'ok' : 'idle'}">ผูกแล้ว ${links.filter(l => l.active !== false).length} ห้อง</span>
+      <div class="card" data-part="line"><b>LINE OA</b> <span class="pill ${links.length ? 'ok' : 'idle'}">ผูกแล้ว ${links.filter(l => l.active !== false).length} ห้อง</span>
         <p class="note">ผู้เช่าเพิ่มเพื่อน LINE OA แล้วพิมพ์ <b>เลขห้อง-รหัส</b> เช่น <code>304-482913</code> ระบบจะผูกบัญชีกับห้องและตั้งชื่อเป็น "304-ชื่อผู้เช่า" · Channel access token ตั้งใน Apps Script (Script properties) ไม่เก็บในแอป</p>
         ${links.some(l => l.active !== false) ? `<table class="tbl" style="margin-top:8px"><thead><tr><th>ห้อง</th><th>ชื่อในระบบ</th><th>ชื่อ LINE</th><th>ผูกเมื่อ</th>${lineAdmin ? '<th></th>' : ''}</tr></thead><tbody>
           ${links.filter(l => l.active !== false).sort((a, b) => String(a.room).localeCompare(String(b.room))).map(l => `<tr><td><b>${esc(l.room)}</b></td><td>${esc(l.displayName || '')}</td><td>${esc(l.lineName || '-')}</td>
             <td class="note">${l.linkedAt ? thDate(l.linkedAt) : '-'}</td>${lineAdmin ? `<td><button class="btn sm danger" data-unlink="${esc(l.id)}">ยกเลิกการผูก</button></td>` : ''}</tr>`).join('')}</tbody></table>` : ''}
         <div class="form-acts"><button class="btn" id="codes">ดู/พิมพ์รหัสผูก LINE ของแต่ละห้อง</button></div></div>
 
-      <div class="card"><b>จัดการห้อง</b> ${admin ? '' : '<span class="pill idle">เฉพาะ Administrator</span>'}
-        <div class="chips" style="margin-top:10px">${M.rooms().map(r => `<button class="chip" data-room="${r.id}" ${admin ? '' : 'disabled'}>${r.id}</button>`).join('')}</div>
-        ${admin ? '<div class="form-acts"><button class="btn pri" id="addRoom">+ เพิ่มห้อง</button></div>' : ''}</div>
+      <div class="card" data-part="rooms"><b>จัดการห้อง</b> ${roomsOk ? '' : '<span class="pill idle">ยังไม่ได้รับสิทธิ์</span>'}
+        <div class="chips" style="margin-top:10px">${M.rooms().map(r => `<button class="chip" data-room="${r.id}" ${roomsOk ? '' : 'disabled'}>${r.id}</button>`).join('')}</div>
+        ${roomsOk ? '<div class="form-acts"><button class="btn pri" id="addRoom">+ เพิ่มห้อง</button></div>' : ''}</div>
 
-      <div class="card"><b>สำรอง / นำเข้าข้อมูล</b>
+      <div class="card" data-part="backup"><b>สำรอง / นำเข้าข้อมูล</b>
         <p class="note">ไฟล์สำรองเป็น JSON (ไม่รวมรูปบัตร) · นำเข้าข้อมูลจากโปรแกรมเดิมด้วยไฟล์ import/initial-data.json</p>
         <div class="form-acts">${admin ? '<label class="btn" for="impf">นำเข้าข้อมูลจากไฟล์…</label><input id="impf" type="file" accept=".json,application/json" hidden>' : ''}
           <button class="btn" id="backup">ดาวน์โหลดไฟล์สำรอง</button></div></div>
     </div>`;
     const re = () => this.render(el, nav);
+    el.querySelector('#mgrParts')?.addEventListener('click', () => nav.go('users'));
     const $e = s => el.querySelector(s);
 
     $e('#saveRates').onclick = async () => { await db.put('settings', { ...rt, id: 'rates', water: num(el, 'water'), elec: num(el, 'elec'), parkingFee: num(el, 'pfee'), fridgeFee: num(el, 'ffee'), dueDay: num(el, 'due') || 5, maxOccupants: num(el, 'maxocc'),
@@ -249,5 +251,7 @@ export default {
       a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
       a.download = `map-pms-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
     };
+    // ซ่อนส่วนที่ Administrator ไม่ได้เปิดให้ (ทำหลังผูกปุ่มครบแล้ว)
+    el.querySelectorAll('[data-part]').forEach(c => { if (!auth.canSetting(c.dataset.part)) c.remove(); });
   },
 };
