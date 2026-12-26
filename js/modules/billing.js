@@ -64,6 +64,69 @@ async function sendLine(list) {
   return true;
 }
 
+// คนที่ผูก LINE กับห้อง (ห้องหนึ่งผูกได้หลายคน = ส่งหลายข้อความ)
+const lineLinksOf = room => db.all('lineLinks').filter(l => String(l.room) === String(room) && l.active !== false);
+const lineNames = links => links.map(l => l.lineName || l.displayName || '-').join(', ');
+
+// ถามยืนยันก่อนส่ง LINE ทีละห้อง · ยังไม่ผูก LINE = ไม่ส่ง
+async function confirmLine(b, print) {
+  if (!isServerMode()) { toast('ต้องเชื่อม Google และตั้งค่า LINE OA ก่อน (เมนูตั้งค่า)', 4000); return false; }
+  const links = lineLinksOf(b.room);
+  if (!links.length) { toast(`ห้อง ${b.room} ยังไม่ผูก LINE — ส่งไม่ได้`, 4000); return false; }
+  const again = b.lineStatus === 'sent' ? `⚠️ บิลนี้เคยส่ง LINE แล้ว${b.lineSentAt ? ' เมื่อ ' + thDate(b.lineSentAt) : ''} จะส่งซ้ำอีกครั้ง · ` : '';
+  return confirmBox(`${again}${print ? 'พิมพ์และส่ง' : 'ส่ง'}บิลห้อง ${b.room} ${b.tenantName} ยอด ฿${fmt(M.calcBill(b).total)} เข้า LINE: ${lineNames(links)}?`, print ? 'พิมพ์ + ส่ง LINE' : 'ส่ง LINE');
+}
+
+// หน้าต่างเลือกห้อง: ช่องติ๊ก พิมพ์ / LINE แยกกัน · ห้องที่ไม่ติ๊กทั้งสองช่องยังเป็นร่าง
+function openSendPicker(list, rerender) {
+  const server = isServerMode(), rows = list.map(b => ({ b, links: lineLinksOf(b.room), total: M.calcBill(b).total }));
+  const box = openModal(`<h3>🖨️ พิมพ์ / ส่ง LINE — บิล${periodLabel(period)}</h3>
+    <p class="note" style="margin-top:-8px">เลือกว่าห้องไหนจะพิมพ์ และห้องไหนจะส่ง LINE · ห้องที่ไม่ติ๊กเลยจะไม่ถูกออกบิล${server ? '' : ' · <b style="color:var(--bad)">ยังไม่เชื่อม Google จึงส่ง LINE ไม่ได้</b>'}</p>
+    <div class="scroll" style="max-height:50vh"><table class="tbl"><thead><tr>
+      <th><label><input type="checkbox" id="sp-allp" style="width:auto"> พิมพ์</label></th><th><label><input type="checkbox" id="sp-alll" style="width:auto"> LINE</label></th>
+      <th>ห้อง</th><th>ผู้เช่า</th><th class="n">ยอด</th><th>สถานะ LINE</th></tr></thead><tbody>
+    ${rows.map(({ b, links, total }, i) => `<tr>
+      <td><input type="checkbox" data-p="${i}" style="width:auto" checked aria-label="พิมพ์ห้อง ${esc(b.room)}"></td>
+      <td><input type="checkbox" data-l="${i}" style="width:auto" ${server && links.length ? 'checked' : 'disabled'} aria-label="ส่ง LINE ห้อง ${esc(b.room)}"></td>
+      <td><b>${esc(b.room)}</b></td><td>${esc(b.tenantName)}</td><td class="n">${fmt(total)}</td>
+      <td>${!links.length ? '<span class="note">ยังไม่ผูก LINE</span>' : `${esc(lineNames(links))}${links.length > 1 ? ` (${links.length} คน)` : ''}${
+        b.lineStatus === 'sent' ? ` · <b style="color:var(--warn)">ส่งแล้ว${b.lineSentAt ? ' ' + thDate(b.lineSentAt) : ''}</b>` : b.lineStatus === 'queued' ? ' · ⏳ รอส่ง' : ''}`}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p id="sp-sum" style="margin:10px 0 0"></p>
+    <div class="form-acts"><button class="btn" id="sp-x">ยกเลิก</button><button class="btn line" id="sp-ok"></button></div>`, { wide: true, sticky: true });
+  const $b = s => box.querySelector(s), ticks = k => [...box.querySelectorAll(`[data-${k}]:not(:disabled)`)];
+  const picked = k => ticks(k).filter(x => x.checked).map(x => rows[+x.dataset[k]]);
+  const draw = () => {
+    const p = picked('p'), l = picked('l'), again = l.filter(r => r.b.lineStatus === 'sent').length;
+    for (const [k, id] of [['p', '#sp-allp'], ['l', '#sp-alll']]) {
+      const all = ticks(k), n = all.filter(x => x.checked).length;
+      $b(id).disabled = !all.length; $b(id).checked = !!n && n === all.length; $b(id).indeterminate = n > 0 && n < all.length;
+    }
+    $b('#sp-sum').innerHTML = `พิมพ์ <b>${p.length}</b> ห้อง · ส่ง LINE <b>${l.length}</b> ห้อง (${l.reduce((a, r) => a + r.links.length, 0)} ข้อความ)${
+      again ? ` · <b style="color:var(--warn)">⚠️ ส่งซ้ำ ${again} ห้อง</b>` : ''}`;
+    $b('#sp-ok').textContent = p.length && l.length ? '🖨️ พิมพ์ + ส่ง LINE' : l.length ? 'ส่ง LINE' : '🖨️ พิมพ์';
+    $b('#sp-ok').disabled = !p.length && !l.length;
+  };
+  ticks('p').concat(ticks('l')).forEach(x => x.onchange = draw);
+  $b('#sp-allp').onchange = e => { ticks('p').forEach(x => x.checked = e.target.checked); draw(); };
+  $b('#sp-alll').onchange = e => { ticks('l').forEach(x => x.checked = e.target.checked); draw(); };
+  $b('#sp-x').onclick = closeModal;
+  $b('#sp-ok').onclick = async () => {
+    const p = new Set(picked('p')), l = new Set(picked('l')), toPrint = [], toLine = [];
+    closeModal();
+    for (const r of rows) {
+      if (!p.has(r) && !l.has(r)) continue;
+      const b = await issue(db.get('bills', r.b.id) || r.b);   // ใช้บิลล่าสุด เผื่อซิงก์เข้ามาระหว่างเลือก
+      if (p.has(r)) toPrint.push(b);
+      if (l.has(r)) toLine.push(b);
+    }
+    if (toPrint.length) printDocs(toPrint, b => ({ lang: M.langOf(b) }));
+    if (toLine.length) await sendLine(toLine);
+    rerender();
+  };
+  draw();
+}
+
 // ---------- รับชำระเงิน: ช่องทาง ยอด ค่าปรับ รายการอื่น ชำระบางส่วน แนบสลิป / ให้ AI อ่านสลิป ----------
 const METHODS = ['โอนเงิน', 'พร้อมเพย์ / สแกน QR', 'เงินสด', 'เช็ค', M.DEPOSIT_METHOD];
 const METHOD_ICON = { 'โอนเงิน': '🏦', 'พร้อมเพย์ / สแกน QR': '📱', 'เงินสด': '💵', 'เช็ค': '🧾', [M.DEPOSIT_METHOD]: '🔐' };
@@ -483,8 +546,16 @@ async function openBill(b, rerender) {
   const lang = () => box.querySelector('#blang').value;
   on('x', closeModal);
   on('print', async () => { if (!ready()) return; b = await issue(b); printDocs([b], { lang: lang() }); rerender(); });
-  on('printline', async () => { if (!ready()) return; b = await issue(b); printDocs([b], { lang: lang() }); await sendLine([b]); closeModal(); rerender(); });
-  on('line', async () => { if (!ready()) return; if (await sendLine([b])) { closeModal(); rerender(); } });
+  // หน้าต่างยืนยันแทนที่หน้าต่างบิล: กดยกเลิกแล้วเปิดบิลเดิมกลับมา
+  const lineAsk = async print => {
+    if (!ready()) return;
+    const lg = lang(), shown = lineLinksOf(b.room).length && isServerMode();
+    if (!await confirmLine(b, print)) { if (shown) openBill(b, rerender); return; }
+    b = await issue(b); if (print) printDocs([b], { lang: lg });
+    await sendLine([b]); rerender();
+  };
+  on('printline', () => lineAsk(true));
+  on('line', () => lineAsk(false));
   on('del', async () => { if (await confirmBox(`ลบบิลห้อง ${b.room} เดือน ${periodLabel(b.period)}?`, 'ลบบิล')) { await db.remove('bills', b.id); closeModal(); rerender(); } });
 }
 
@@ -508,7 +579,7 @@ export default {
       <button class="btn pri" id="issue" ${drafts.length ? '' : 'disabled'}>ออกใบแจ้งหนี้ ${drafts.length} ห้อง</button>
       <button class="btn" id="printall" ${issued.length ? '' : 'disabled'}>🖨️ พิมพ์ใบแจ้งหนี้ทั้งหมด</button>
       <button class="btn" id="incsum" ${issued.length ? '' : 'disabled'}>🖨️ พิมพ์สรุปรายได้</button>
-      <button class="btn line" id="lineall" ${issued.length || drafts.length ? '' : 'disabled'}>🖨️ พิมพ์ + ส่ง LINE ทุกห้อง</button>
+      <button class="btn line" id="lineall" ${issued.length || drafts.length ? '' : 'disabled'}>🖨️ พิมพ์ / ส่ง LINE (เลือกห้อง)</button>
       <button class="btn" id="form">📋 แบบฟอร์มจดมิเตอร์</button></div>
     <div class="kpis">
       <div class="card kpi"><div class="v">${ready.length}/${rows.length}</div><div class="l">จดมิเตอร์แล้ว</div></div>
@@ -565,13 +636,10 @@ export default {
     };
     el.querySelector('#printall').onclick = () => printDocs(rowsFor().filter(b => b.status !== 'draft'), b => ({ lang: M.langOf(b) }));
     el.querySelector('#incsum').onclick = () => printIncomeSummary(period);
-    el.querySelector('#lineall').onclick = async () => {
-      if (!isServerMode()) return toast('ต้องเชื่อม Google และตั้งค่า LINE OA ก่อน (เมนูตั้งค่า)', 4000);
+    el.querySelector('#lineall').onclick = () => {
       const list = rowsFor().filter(b => M.calcBill(b).ready && !isCommon(b.room) && M.billState(b) !== 'paid');
       if (!list.length) return toast('ไม่มีบิลที่พร้อมส่ง');
-      if (!await confirmBox(`พิมพ์และส่งบิล ${list.length} ห้องเข้า LINE OA?`, 'พิมพ์ + ส่ง')) return;
-      const issuedList = []; for (const b of list) issuedList.push(await issue(b));
-      printDocs(issuedList, b => ({ lang: M.langOf(b) })); await sendLine(issuedList); re();
+      openSendPicker(list, re);
     };
     el.querySelector('#form').onclick = () => printMeterForm(rows);
   },
