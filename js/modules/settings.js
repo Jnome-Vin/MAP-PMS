@@ -227,7 +227,7 @@ export default {
           ? `<div class="bill"><h4>Meechai Apartment — Room ${r.id}</h4>
           <p>Receive your bills via LINE: add the building's LINE OA as a friend, then send this number</p><p style="font-size:28px;font-family:monospace;color:#e00000"><b>${r.id}-${r.lineCode}</b></p></div>`
           : `<div class="bill"><h4>${esc(M.property().name)} — ห้อง ${r.id}</h4>
-          <p>รับบิลค่าเช่าทาง LINE: เพิ่มเพื่อน LINE OA ของอาคาร แล้วพิมพ์ข้อความนี้</p><p style="font-size:28px;font-family:monospace;color:#e00000"><b>${r.id}-${r.lineCode}</b></p></div>`).join(''));
+          <p>รับบิลค่าเช่าทาง LINE: เพิ่มเพื่อน LINE OA ของอาคาร แล้วพิมพ์ข้อความนี้</p><p style="font-size:28px;font-family:monospace;color:#e00000"><b>${r.id}-${r.lineCode}</b></p></div>`).join(''), null, 'LINE codes');
       };
     };
     $e('#codes').onclick = () => openCodes(true);

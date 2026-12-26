@@ -652,5 +652,5 @@ function printMeterForm(rows) {
     <h3 style="margin:0">${esc(p.name)} — แบบฟอร์มจดมิเตอร์น้ำ-ไฟ</h3><p>สำหรับบิลเดือน ${periodLabel(period)} · วันที่จด ....................... ผู้จด .......................</p>
     <table class="rep" style="font-size:13px"><thead><tr><th>ห้อง</th><th>ผู้เช่า</th><th>น้ำ เดิม</th><th style="width:110px">น้ำ ใหม่</th><th>ไฟ เดิม</th><th style="width:110px">ไฟ ใหม่</th><th>หมายเหตุ</th></tr></thead><tbody>
     ${rows.map(b => `<tr style="height:30px"><td>${b.room}</td><td>${esc(b.tenantName)}</td><td>${b.wPrev ?? ''}</td><td></td><td>${b.ePrev ?? ''}</td><td></td><td></td></tr>`).join('')}
-    </tbody></table></div>`);
+    </tbody></table></div>`, null, `Meter form-${period.slice(5)}`);
 }

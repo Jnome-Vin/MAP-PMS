@@ -413,7 +413,7 @@ export async function openContract(tIn = {}, done) {
   };
   q('#c-xtop').onclick = () => q('#c-x').onclick();
   q('#c-save').onclick = () => busy(q('#c-save'), 'กำลังบันทึก…', async () => toast('บันทึกสัญญาแล้ว'));
-  q('#c-print').onclick = () => busy(q('#c-print'), 'กำลังเตรียม…', async () => K.printContract(await docOf()));
+  q('#c-print').onclick = () => busy(q('#c-print'), 'กำลังเตรียม…', async () => K.printContract(await docOf(), K.fileName(C, 'pdf').replace(/\.pdf$/, '')));
   q('#c-pdf').onclick = () => busy(q('#c-pdf'), 'กำลังสร้าง PDF…', async () => { const pdf = await K.contractPdf(await docOf()); K.download(pdf.output('blob'), K.fileName(C, 'pdf')); toast('ดาวน์โหลด PDF แล้ว'); });
   q('#c-word').onclick = () => busy(q('#c-word'), 'กำลังสร้าง Word…', async () => { K.download(await K.contractDocx(await docOf()), K.fileName(C, 'docx')); toast('ดาวน์โหลดไฟล์ Word แล้ว'); });
   q('#c-line').onclick = () => busy(q('#c-line'), 'กำลังส่ง LINE…', async () => {

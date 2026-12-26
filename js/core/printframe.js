@@ -20,8 +20,12 @@ export function hideForeign(d) {
     .forEach(e => e.style.setProperty('display', 'none', 'important'));
 }
 
-// prepare(doc) เรียกหลังโหลดสไตล์/ฟอนต์/รูปเสร็จ ก่อนสั่งพิมพ์ (เช่น ย่อให้พอดีหน้า A4)
-export async function printInFrame(bodyHtml, prepare) {
+// ชื่อไฟล์เริ่มต้นตอน Save as PDF = ชื่อหน้าเว็บขณะสั่งพิมพ์ (ผู้ใช้เปลี่ยนเองได้ในหน้าต่างบันทึก)
+const APP_TITLE = document.title;
+export const cleanName = s => String(s || '').replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim();
+
+// name = ชื่อไฟล์เริ่มต้น (ไม่ต้องใส่ .pdf) · prepare(doc) เรียกหลังโหลดสไตล์/ฟอนต์/รูปเสร็จ ก่อนสั่งพิมพ์ (เช่น ย่อให้พอดีหน้า A4)
+export async function printInFrame(bodyHtml, prepare, name = '') {
   const f = document.createElement('iframe');
   f.setAttribute('aria-hidden', 'true');
   f.tabIndex = -1;
@@ -36,8 +40,10 @@ export async function printInFrame(bodyHtml, prepare) {
   await Promise.all([...d.images].map(i => i.complete ? null : Promise.race([new Promise(r => { i.onload = i.onerror = r; }), wait(3000)])));
   try { prepare?.(d); } catch (e) { console.warn(e); }
   hideForeign(d);
+  const title = cleanName(name) || APP_TITLE;
+  document.title = d.title = title;
   f.contentWindow.focus();
   f.contentWindow.print();
-  setTimeout(() => f.remove(), 1500);   // เอากรอบออกหลังปิดหน้าต่างพิมพ์
+  setTimeout(() => { f.remove(); if (document.title === title) document.title = APP_TITLE; }, 1500);   // เอากรอบออกหลังปิดหน้าต่างพิมพ์
   return true;
 }

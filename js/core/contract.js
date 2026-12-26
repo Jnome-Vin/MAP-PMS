@@ -440,8 +440,8 @@ export const docStyle = () => `<link href="${SARABUN}" rel="stylesheet"><style>$
 // CSS สำหรับแสดงตัวอย่างในหน้าต่างแอป (ไม่มี @page เพื่อไม่ให้กระทบการพิมพ์หน้าอื่น)
 export const previewCss = () => CSS.replace('@page{size:A4;margin:0}', '');
 
-export async function printContract(doc) {
-  return printInFrame(`${docStyle()}<div id="ct-src" style="font-family:Sarabun;position:absolute;opacity:0">ก0<b>ก0</b></div>${await pagesHtml(doc)}`, d => d.getElementById('ct-src')?.remove());
+export async function printContract(doc, name) {
+  return printInFrame(`${docStyle()}<div id="ct-src" style="font-family:Sarabun;position:absolute;opacity:0">ก0<b>ก0</b></div>${await pagesHtml(doc)}`, d => d.getElementById('ct-src')?.remove(), name);
 }
 
 // ---------- PDF (วาดทีละหน้าในเครื่อง) ----------

@@ -117,7 +117,7 @@ export default {
     el.querySelector('#pdf').onclick = () => {
       if (kind === 'income') return printIncomeSummary(period);   // ใบสรุปรายได้ A4 หลายแผ่น (core/incomeReport.js)
       printInFrame(`<div class="page" style="font-family:'IBM Plex Sans Thai',sans-serif"><div style="display:flex;justify-content:space-between">
-        <div><b style="color:#1b2a6b">${esc(p.name)}</b><br>${KINDS[kind].replace(/^\d+\.\s*/, '')} ${r.subtitle}</div><div>${thDate(new Date().toISOString())}</div></div><br>${tableHtml(r, 'rep')}</div>`);
+        <div><b style="color:#1b2a6b">${esc(p.name)}</b><br>${KINDS[kind].replace(/^\d+\.\s*/, '')} ${r.subtitle}</div><div>${thDate(new Date().toISOString())}</div></div><br>${tableHtml(r, 'rep')}</div>`, null, `${KINDS[kind].replace(/^\d+\.\s*/, '')}-${r.subtitle}`);
     };
   },
 };

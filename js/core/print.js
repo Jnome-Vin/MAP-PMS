@@ -16,8 +16,8 @@ new MutationObserver(() => { preparedAt = Date.now(); }).observe(area(), { child
 
 // ปุ่ม 🖨️: เตรียมหน้าใน #print-area (วัดขนาด/ย่อ) แล้วพิมพ์จากกรอบแยก
 export function printScreen(opts = {}) {
-  build(opts);
-  return printInFrame(area().innerHTML);
+  const title = build(opts);
+  return printInFrame(area().innerHTML, null, title);
 }
 
 // Ctrl+P / เมนูพิมพ์ของเบราว์เซอร์ พิมพ์จากหน้าแอปโดยตรง: ซ่อนองค์ประกอบอื่นทั้งหมดแบบ inline !important
@@ -90,4 +90,5 @@ function build({ landscape } = {}) {
   const onePage = !modalOn && LANDSCAPE.has(mod) && landscape == null;   // ผังห้อง/ผังที่จอด → หน้าเดียว
   const z = Math.min(1, W / needW, onePage ? (H - headH) / needH : 1);
   pb.style.zoom = z < 1 ? z.toFixed(3) : '';
+  return title.replace(/^[^\p{L}\p{N}]+/u, '');   // ชื่อไฟล์เริ่มต้น (ตัดไอคอนหน้าหัวข้อ)
 }

@@ -157,9 +157,16 @@ export async function docPage(b, opts) {
   return `<html><head><meta charset="utf-8"><style>@page{size:A4;margin:12mm}body{margin:0}${CSS}</style></head><body>${await docHtml(b, opts)}</body></html>`;
 }
 
+// ชื่อไฟล์เริ่มต้น: ทั้งเดือน Billing-01 · ห้องเดียว Billing-01-408 · ใบเสร็จ Receipt-01-408 (ชำระครั้งที่ 2 ขึ้นไปต่อท้าย -2)
+export function docsName(list, { type, payment } = {}) {
+  const b = list[0], receipt = type === 'receipt', name = `${receipt ? 'Receipt' : 'Billing'}-${b.period.slice(5)}`;
+  if (list.length > 1) return name;
+  const nth = receipt && payment ? (b.payments || []).findIndex(p => p === payment || (p.receiptNo && p.receiptNo === payment.receiptNo)) : 0;
+  return `${name}-${b.room}${nth > 0 ? '-' + (nth + 1) : ''}`;
+}
 export async function printDocs(list, opts = {}) {
   if (!list.length) return false;
-  return printA4(await Promise.all(list.map(b => docHtml(b, typeof opts === 'function' ? opts(b) : opts))));
+  return printA4(await Promise.all(list.map(b => docHtml(b, typeof opts === 'function' ? opts(b) : opts))), docsName(list, typeof opts === 'function' ? {} : opts));
 }
 
 // ---------- ใบคืนเงินประกัน (ตอนย้ายออก) — รูปแบบเดียวกับใบแจ้งหนี้ ----------
@@ -214,13 +221,13 @@ export async function refundDocHtml(t) {
   <div class="foot"></div>
 </div>`;
 }
-export async function printRefundDoc(t) { return printA4([await refundDocHtml(t)]); }
+export async function printRefundDoc(t) { return printA4([await refundDocHtml(t)], ['Refund', t.moveOutDoc?.no, t.room].filter(Boolean).join('-')); }
 
 // พิมพ์เอกสารชุดหนึ่ง (แต่ละหน้าเป็น HTML ของ .doc) จากกรอบแยก (core/printframe.js)
 // 1 ใบ = 1 แผ่น A4 พอดี: ขอบกระดาษ 0 (ไม่มีหัว/ท้ายกระดาษของเบราว์เซอร์) แล้วจัดขอบเองในกรอบ .a4
 export function a4Html(pages) {
   return `<style>${CSS}@page{size:A4;margin:0}</style>` + pages.map(h => `<div class="a4">${h}</div>`).join('');
 }
-function printA4(pages) {
-  return printInFrame(a4Html(pages), doc => fitA4(doc));
+function printA4(pages, name) {
+  return printInFrame(a4Html(pages), doc => fitA4(doc), name);
 }

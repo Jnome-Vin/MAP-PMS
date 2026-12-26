@@ -306,5 +306,5 @@ export async function printIncomeSummary(period) {
   // ฟอนต์ Sarabun ต้องโหลดก่อนวัดความสูง — ใส่ข้อความตัวอย่างไว้ให้เบราว์เซอร์โหลดฟอนต์ แล้วลบทิ้งตอนแบ่งหน้า
   const html = `<link href="${SARABUN}" rel="stylesheet"><style>${CSS}</style>${SPRITE}
 <div id="ir-root"><div id="ir-src" style="font-family:Sarabun;font-weight:400;position:absolute;opacity:0">ก0<b>ก0</b><span style="font-weight:600">ก0</span><span style="font-weight:500">ก0</span></div></div>`;
-  return printInFrame(html, doc => paginate(doc, d, parts));
+  return printInFrame(html, doc => paginate(doc, d, parts), `Summary income-${period.slice(5)}`);
 }
