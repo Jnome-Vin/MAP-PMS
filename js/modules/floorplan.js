@@ -5,6 +5,7 @@ import { esc, fmt0, thDate, periodLabel } from '../core/ui.js';
 import { openTenantForm, moveOut, photoThumb, openTenantHistory, cancelMoveOut, printRefund } from './tenants.js';
 import { openPayment, openPaymentDetail, hasSlipIssue } from './billing.js';
 import { occ } from '../core/idcard.js';
+import { openNotice, leavePill } from './leaving.js';
 
 let floor = 2, sel = null;
 const TOP = [6, 7, 8, 'stair', 9], BOTTOM = [5, 4, 3, 2, 1];
@@ -25,6 +26,8 @@ const STAIR = `<div class="stair" role="img" aria-label="บันได มี�
 const at_ = (html, col, row) => html.replace('<div', `<div style="grid-column:${col};grid-row:${row}"`);
 
 // ⚠️ ยังไม่มีรูปบัตร / ข้อมูลไม่ครบ (ชี้เมาส์เพื่อดูว่าขาดอะไร)
+// 📤 แจ้งออก · 📅 มีวันสิ้นสัญญา
+const leave = t => { const i = M.leaveInfo(t); return i ? `<span title="${i.kind === 'notice' ? 'แจ้งออก' : 'สิ้นสัญญา'} ${thDate(i.date)}">${i.kind === 'notice' ? '📤' : '📅'}</span>` : ''; };
 const warn = t => { const m = M.missingText(t); return m ? `<span class="warn-ic" title="${esc(m)}">⚠️</span>` : ''; };
 
 function cell(r) {
@@ -33,7 +36,7 @@ function cell(r) {
   const car = sl.some(s => s.zone === 'CAR'), moto = sl.filter(s => s.zone !== 'CAR').length;
   return `<div class="room ${M.ROOM_TXT[st][2]} ${sel === r.id ? 'sel' : ''}" data-room="${r.id}" title="${M.ROOM_TXT[st][0]}">
     <div><div class="no">${r.id}</div><div class="nm">${esc(t?.name || r.label || '— ว่าง —')}</div></div>
-    <div class="ic">${r.type === 'พัดลม' ? '<span title="ห้องพัดลม">🌀<small>พัดลม</small></span>' : ''}${t?.fridge ? '<span title="เช่าตู้เย็น">🧊</span>' : ''}${moto ? `<span title="ที่จอดมอไซค์">🏍️${moto > 1 ? `<small>×${moto}</small>` : ''}</span>` : ''}${car ? '<span title="ที่จอดรถยนต์">🚗</span>' : ''}${warn(t)}</div></div>`;
+    <div class="ic">${r.type === 'พัดลม' ? '<span title="ห้องพัดลม">🌀<small>พัดลม</small></span>' : ''}${t?.fridge ? '<span title="เช่าตู้เย็น">🧊</span>' : ''}${moto ? `<span title="ที่จอดมอไซค์">🏍️${moto > 1 ? `<small>×${moto}</small>` : ''}</span>` : ''}${car ? '<span title="ที่จอดรถยนต์">🚗</span>' : ''}${leave(t)}${warn(t)}</div></div>`;
 }
 
 // ห้องขนาดเล็ก (ชั้น 1): เลขห้อง · ชื่อ ในบรรทัดเดียว
@@ -41,7 +44,7 @@ function miniCell(r) {
   if (!r) return '<div></div>';
   const st = M.roomState(r), t = M.tenantOf(r.id);
   return `<div class="room mini ${M.ROOM_TXT[st][2]} ${sel === r.id ? 'sel' : ''}" data-room="${r.id}" title="${M.ROOM_TXT[st][0]}">
-    <span class="no">${r.id}</span><span class="nm">${esc(t?.name || r.label || '')}</span>${warn(t)}</div>`;
+    <span class="no">${r.id}</span><span class="nm">${esc(t?.name || r.label || '')}</span>${leave(t)}${warn(t)}</div>`;
 }
 const lot = () => `<div class="lot" data-go-park title="เปิดผังที่จอดรถ"><b>🅿️</b>ที่จอดรถ</div>`;
 
@@ -84,6 +87,8 @@ function detail(id) {
     <dt>โทร</dt><dd>${t?.phone ? `<a href="tel:${esc(t.phone)}">${esc(t.phone)}</a>` : '-'}</dd>
     ${t?.occupants?.length ? `<dt>ผู้พักร่วม</dt><dd>${t.occupants.map(o => { o = occ(o); return `${esc(o.name || '-')}${o.idNo ? ` <span class="note">${esc(o.idNo)}</span>` : ''}${o.photo ? ' 📄' : ''}`; }).join('<br>')}</dd>` : ''}
     <dt>เข้าพัก</dt><dd>${thDate(t?.since)}${t?.since ? ` <span class="note">(${M.stayText(t.since)})</span>` : ''}</dd>
+    ${t?.notice?.outDate ? `<dt>แจ้งออก</dt><dd>แจ้ง ${thDate(t.notice.date)}<br>${leavePill(M.leaveInfo(t))}${t.notice.note ? `<div class="note">${esc(t.notice.note)}</div>` : ''}</dd>` : ''}
+    ${t?.endDate ? `<dt>สิ้นสัญญา</dt><dd>${t.notice?.outDate ? thDate(t.endDate) : leavePill(M.leaveInfo(t))}</dd>` : ''}
     ${t ? `<dt>วันเกิด</dt><dd>${t.birthDate ? thDate(t.birthDate) + (+t.birthDate.slice(5, 7) === new Date().getMonth() + 1 ? ' 🎂' : '') : '<span class="pill warn">ยังไม่ระบุ</span>'}</dd>` : ''}
     <dt>ค่าเช่า</dt><dd>฿${fmt0(t?.rent ?? r.rent)}</dd>
     <dt>น้ำ / ไฟ</dt><dd>฿${M.roomRates(r, t).water} / ฿${M.roomRates(r, t).elec} ต่อหน่วย${t && (t.wRate != null || t.eRate != null) ? ' <span class="note">(ตามสัญญา)</span>' : ''}</dd>
@@ -101,7 +106,7 @@ function detail(id) {
     <div class="scroll" style="max-height:220px;margin-top:6px"><table class="tbl">${M.stays(id).map(p =>
     `<tr class="click" data-past="${p.id}"><td style="white-space:normal">${esc(p.name)}${p.active ? ' <span class="pill ok">ปัจจุบัน</span>' : ''}</td>
       <td class="note" style="white-space:normal">${thDate(p.since)} – ${p.active ? 'ปัจจุบัน' : thDate(p.moveOut)}<br>${M.stayText(p.since, p.active ? null : p.moveOut)}</td></tr>`).join('')}</table></div></details>` : ''}
-  <div class="acts">${t ? `<button class="btn pri" data-a="bill">บิลของห้องนี้</button><button class="btn" data-a="edit">แก้ไขผู้เช่า</button><button class="btn" data-a="contract">📝 สัญญาเช่า</button><button class="btn" data-a="out">ย้ายออก</button>`
+  <div class="acts">${t ? `<button class="btn pri" data-a="bill">บิลของห้องนี้</button><button class="btn" data-a="edit">แก้ไขผู้เช่า</button><button class="btn" data-a="contract">📝 สัญญาเช่า</button><button class="btn" data-a="notice">📤 ${t.notice ? 'แก้ไขแจ้งออก' : 'แจ้งออก'}</button><button class="btn" data-a="out">ย้ายออก</button>`
     : `<button class="btn pri" data-a="in">+ ผู้เช่าเข้าใหม่</button>${r.kind !== 'room' ? '<button class="btn" data-a="bill">บิล/มิเตอร์</button>' : ''}${M.pastTenantsOf(id)[0] ? `<button class="btn" data-a="undo" title="ใช้เมื่อกดย้ายออกผิด">↩ ยกเลิกการย้ายออก (${esc(M.pastTenantsOf(id)[0].name)})</button>` : ''}${M.pastTenantsOf(id)[0]?.moveOutDoc ? '<button class="btn" data-a="refund">🖨️ เอกสารคืนเงิน</button>' : ''}`}</div>`;
 }
 
@@ -124,7 +129,7 @@ export default {
     el.innerHTML = `
     <div class="top"><h2>ผังห้อง</h2>
       <div class="seg">${floors.map(f => `<button data-f="${f}" class="${f === floor ? 'on' : ''}">ชั้น ${f}</button>`).join('')}</div></div>
-    <div class="legend"><span><i style="background:var(--ok-soft);border:1px solid var(--ok)"></i>ไม่มีค้าง</span><span><i style="background:var(--warn-soft);border:1px solid var(--warn)"></i>รอชำระ</span><span><i style="background:var(--bad-soft);border:1px solid var(--bad)"></i>ค้างชำระ</span><span><i style="background:var(--idle-soft);border:1px solid var(--idle)"></i>ว่าง / ส่วนกลาง</span><span>🧊 ตู้เย็น · 🏍️ มอไซค์ · 🚗 รถยนต์ · ⚠️ ยังไม่มีรูปบัตร / ข้อมูลไม่ครบ</span></div>
+    <div class="legend"><span><i style="background:var(--ok-soft);border:1px solid var(--ok)"></i>ไม่มีค้าง</span><span><i style="background:var(--warn-soft);border:1px solid var(--warn)"></i>รอชำระ</span><span><i style="background:var(--bad-soft);border:1px solid var(--bad)"></i>ค้างชำระ</span><span><i style="background:var(--idle-soft);border:1px solid var(--idle)"></i>ว่าง / ส่วนกลาง</span><span>🧊 ตู้เย็น · 🏍️ มอไซค์ · 🚗 รถยนต์ · 📤 แจ้งออก · 📅 สิ้นสัญญา · ⚠️ ยังไม่มีรูปบัตร / ข้อมูลไม่ครบ</span></div>
     <div class="layout">${body}<div class="card detail">${detail(sel)}</div></div>`;
 
     el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { floor = +b.dataset.f; sel = null; this.render(el, nav); });
@@ -138,6 +143,7 @@ export default {
     act('edit')?.addEventListener('click', () => openTenantForm(t, () => this.render(el, nav)));
     act('fill')?.addEventListener('click', e => { e.preventDefault(); openTenantForm(t, () => this.render(el, nav)); });
     act('in')?.addEventListener('click', () => import('./contract.js').then(m => m.openContract({ room: sel }, () => this.render(el, nav))));
+    act('notice')?.addEventListener('click', () => openNotice(t, () => this.render(el, nav)));
     act('out')?.addEventListener('click', () => moveOut(t, () => this.render(el, nav)));
     act('contract')?.addEventListener('click', () => import('./contract.js').then(m => m.openContract(t, () => this.render(el, nav))));
     act('lastbill')?.addEventListener('click', () => {

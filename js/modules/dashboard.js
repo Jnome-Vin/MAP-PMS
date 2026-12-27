@@ -3,6 +3,7 @@ import * as db from '../core/db.js';
 import * as M from '../core/model.js';
 import { esc, fmt0, periodLabel, periodOf, thDate, openModal, closeModal } from '../core/ui.js';
 import { birthdaysThisMonth, birthdayTable, missingBirthdays } from './birthdays.js';
+import { leavingList, leavePill } from './leaving.js';
 import { openPayment, openPaymentDetail, hasSlipIssue } from './billing.js';
 
 const ZONES = { A: 'A หน้าตึก (มอไซค์)', B: 'B ใต้ตึก (มอไซค์)', C: 'C หลังตึก (มอไซค์ใหญ่)', CAR: 'CAR ที่จอดรถยนต์' };
@@ -55,11 +56,13 @@ export default {
           ${incomplete ? `<li>⚠️ ผู้เช่า <b>${incomplete}</b> ราย ข้อมูลไม่ครบ (เบอร์โทร / เลขบัตร / วันเกิด / ที่อยู่ / รูปบัตร) <a href="#" data-go="tenants">ดูรายชื่อ →</a></li>` : ''}
           ${slipBad.length ? `<li style="color:var(--bad)">⛔ สลิปไม่ตรงกับยอด/งวด <b>${slipBad.length}</b> รายการ: ${slipBad.map(b => `<a href="#" data-pdet="${b.id}">${b.room}</a>`).join(', ')}</li>` : ''}
           ${missingBirthdays() ? `<li>ผู้เช่า <b>${missingBirthdays()}</b> ราย ยังไม่มีวันเดือนปีเกิด <a href="#" data-go="tenants">เพิ่มข้อมูล →</a></li>` : ''}
+          ${leavingList().map(x => `<li>ห้อง <b>${esc(x.t.room)}</b> ${leavePill(x.i)} <a href="#" data-leave="${esc(x.t.room)}">เปิดห้อง →</a></li>`).join('')}
           <li>ผู้เช่าที่ผูก LINE แล้ว ${db.all('lineLinks').filter(l => l.active !== false).length}/${tenants.length} ห้อง</li>
         </ul></div>
       <div class="card" style="grid-column:1/-1"><b>🎂 วันเกิดผู้เช่าเดือนนี้ (${bdays.length} คน)</b>
         ${bdays.length ? `<div style="margin-top:8px">${birthdayTable(bdays)}</div>` : '<p class="note">ไม่มีผู้เช่าเกิดเดือนนี้ หรือยังไม่ได้บันทึกวันเกิด</p>'}</div>
     </div>`;
+    el.querySelectorAll('[data-leave]').forEach(a => a.onclick = e => { e.preventDefault(); nav.go('floorplan', { room: a.dataset.leave }); });
     el.querySelectorAll('[data-go]').forEach(a => a.onclick = e => { e.preventDefault(); nav.go(a.dataset.go); });
     el.querySelectorAll('[data-pdet]').forEach(a => a.onclick = e => { e.preventDefault(); openPaymentDetail(db.get('bills', a.dataset.pdet), () => this.render(el, nav)); });
     el.querySelectorAll('[data-pay]').forEach(x => x.onclick = () => openPayment(db.get('bills', x.dataset.pay), () => this.render(el, nav)));

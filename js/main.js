@@ -19,6 +19,7 @@ import settings from './modules/settings.js';
 import { preloadAssets } from './core/docs.js';
 import { migrateData } from './core/model.js';
 import { checkBirthdays } from './modules/birthdays.js';
+import { checkLeaving, resetLeaving } from './modules/leaving.js';
 import { printScreen } from './core/print.js';
 
 const MODULES = [dashboard, floorplan, parking, billing, tenants, reports, users, settings];
@@ -109,7 +110,7 @@ function renderShell() {
     </main>
   </div>`;
   $('#root').querySelectorAll('[data-m]').forEach(b => b.onclick = () => nav.go(b.dataset.m));
-  $('[data-out]').onclick = () => { auth.logout(); route(); };
+  $('[data-out]').onclick = () => { auth.logout(); resetLeaving(); route(); };
   $('[data-autohide]').onchange = e => { autoHide(e.target.checked); $('.app').classList.toggle('autohide', e.target.checked); };
   $('[data-pw]').onclick = () => {
     const box = openModal('<div id="pwbox"></div>');
@@ -118,7 +119,7 @@ function renderShell() {
   if (unsubStatus) unsubStatus();
   unsubStatus = sync.onStatus(renderStatus);
   renderView();
-  setTimeout(() => checkBirthdays().catch(console.error), 600);   // เตือนวันเกิดผู้เช่าเดือนนี้ (วันละครั้ง)
+  setTimeout(() => checkLeaving().then(checkBirthdays).catch(console.error), 600);   // เตือนใกล้ย้ายออก/สิ้นสัญญา (ทุกครั้งที่เข้าโปรแกรม) แล้วจึง เตือนวันเกิดผู้เช่าเดือนนี้ (วันละครั้ง)
 }
 let unsubStatus = null;
 

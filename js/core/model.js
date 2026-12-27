@@ -162,6 +162,24 @@ export function stayText(since, end) {
   return [y && `${y} ปี`, m && `${m} เดือน`].filter(Boolean).join(' ');
 }
 
+// ---------- แจ้งออก / สิ้นสัญญา ----------
+export const isoDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const isoOk = s => /^\d{4}-\d\d-\d\d$/.test(s || '');
+const dayOf = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+// ถอยหลัง n เดือน (31 → วันสุดท้ายของเดือนที่สั้นกว่า)
+export const monthsBefore = (iso, n) => { const d = dayOf(iso), last = new Date(d.getFullYear(), d.getMonth() - n + 1, 0); return isoDay(new Date(last.getFullYear(), last.getMonth(), Math.min(d.getDate(), last.getDate()))); };
+// สัญญาข้อ 7: แจ้งล่วงหน้า 30 วัน มีผลวันสิ้นเดือนของเดือนที่ครบ 30 วัน
+export const noticeOutDate = iso => { if (!isoOk(iso)) return ''; const d = dayOf(iso); d.setDate(d.getDate() + 30); return isoDay(new Date(d.getFullYear(), d.getMonth() + 1, 0)); };
+export const LEAVE_MONTHS = 2;
+// กำหนดออกของผู้เช่า: แจ้งออก (มาก่อน) หรือวันสิ้นสัญญาที่กรอกไว้ · ไม่มีทั้งคู่ = null (อยู่ต่อเรื่อยๆ ไม่เตือน)
+export function leaveInfo(t, today = isoDay()) {
+  if (!t?.active) return null;
+  const kind = isoOk(t.notice?.outDate) ? 'notice' : isoOk(t.endDate) ? 'end' : null; if (!kind) return null;
+  const date = kind === 'notice' ? t.notice.outDate : t.endDate;
+  const days = Math.round((dayOf(date) - dayOf(today)) / 864e5), over = days <= 0;
+  return { kind, date, days, over, soon: !over && today >= monthsBefore(date, LEAVE_MONTHS) };
+}
+
 // ประวัติการเช่าทั้งหมด (ผู้เช่าปัจจุบัน + ย้ายออกแล้ว) เรียงตามห้อง แล้วตามวันเข้าพักล่าสุดก่อน
 export function stays(roomId = '') {
   return db.all('tenants').filter(t => !roomId || t.room === roomId)

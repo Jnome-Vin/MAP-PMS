@@ -59,7 +59,7 @@ export async function openContract(tIn = {}, done) {
     return { id: uid('t-'), room, rent, deposit: rent, fridge: 0, parkingFee: 0, occupants: [], lang: 'th', since: todayIso(), active: true }; };
   const firstRoom = (vacant.find(r => r.kind === 'room') || vacant[0]).id;   // ห้องพักว่างห้องแรก (ไม่ใช่สำนักงาน/ซักผ้า)
   let t = isNew ? { ...blank(vacant.some(r => r.id === tIn.room) ? tIn.room : firstRoom), ...tIn, id: uid('t-') } : db.get('tenants', tIn.id);
-  const C = { ...K.defaults(t), birthDate: t.birthDate || '', address: t.address || '', ...(t.contract || {}) };
+  const C = { ...K.defaults(t), birthDate: t.birthDate || '', address: t.address || '', ...(t.contract || {}), endDate: t.endDate || '' };
   const oldDate = K.fixAutoDate(C, t.since);
   C.extras = (C.extras || []).map(x => ({ ...x }));
   C.photos = (C.photos || []).map(x => ({ ...x }));
@@ -99,6 +99,7 @@ export async function openContract(tIn = {}, done) {
             : isNew || t.contract ? '' : `<div class="auto">${t.since ? 'เติมจากวันเข้าพัก แก้ได้' : '⚠️ ไม่มีวันเข้าพัก กรุณากรอก'}</div>`}</div>
           <div><label class="l">จำนวนผู้พักอาศัย (คน)</label><input class="f-blue" id="c-occn" disabled><div class="auto">อัตโนมัติ: ผู้เช่า + ผู้อาศัยร่วม</div></div>
           ${field('minMonths', 'สัญญาขั้นต่ำ (เดือน)', 'f-red', 'inputmode="numeric"')}
+          <div>${field('endDate', 'วันสิ้นสัญญา (ไม่บังคับ)', 'f-blue', 'type="date"').slice(5, -6)}<div class="auto">ใช้เตือนล่วงหน้า 2 เดือน · ไม่พิมพ์ในสัญญา</div></div>
           <div>${field('rent', 'ค่าเช่า/เดือน (บาท)', 'f-red', 'inputmode="numeric"').slice(5, -6)}<div class="auto" id="c-words"></div></div>
           ${field('firstMonth', 'ค่าเช่าเดือนแรก: เดือน', 'f-lblue', 'type="month"')}
           ${field('eRate', '⚡ ค่าไฟ (บาท/หน่วย)', 'f-blue', 'inputmode="decimal"')}${field('wRate', '💧 ค่าน้ำ (บาท/หน่วย)', 'f-blue', 'inputmode="decimal"')}
@@ -381,7 +382,7 @@ export async function openContract(tIn = {}, done) {
     // ข้อมูลในสัญญาที่ตรงกับข้อมูลผู้เช่า → อัปเดตผู้เช่าให้ตรงกัน
     Object.assign(rec, { name: C.tenantName.trim(), idNo: String(C.tenantId).trim(), phone: String(C.phone).trim(), faceCode: String(C.faceCode || '').trim(), lang: C.lang,
       occupants: outOcc, rent: Number(C.rent) || 0, deposit: Number(C.deposit) || 0, fridge: Number(C.fridgeFee) || 0,
-      birthDate: C.birthDate || '', address: String(C.address || '').trim(),
+      birthDate: C.birthDate || '', address: String(C.address || '').trim(), endDate: C.endDate || '',
       wRate: C.wRate === '' ? null : Number(C.wRate), eRate: C.eRate === '' ? null : Number(C.eRate),
       contract: { ...C, dateOk: true, savedAt: new Date().toISOString() } });
     if (isNew) {

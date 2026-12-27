@@ -1,5 +1,6 @@
 // ผู้เช่า: เพิ่ม/แก้ไข (บังคับแนบรูปบัตรประชาชน — เลือกไฟล์หรือถ่ายจากกล้อง), ย้ายออก, ลบ
 import * as db from '../core/db.js';
+import { leavePill } from './leaving.js';
 import * as M from '../core/model.js';
 import * as auth from '../core/auth.js';
 import * as api from '../core/api.js';
@@ -51,6 +52,7 @@ export function openTenantForm(t, done) {
       <label class="full" style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><span>ผู้พักร่วม (บัตรประชาชน / Passport) <span class="note">ไม่เกิน ${Number(M.rates().maxOccupants ?? 2)} คน</span></span><button class="btn sm" type="button" id="t-occadd">＋ เพิ่มผู้พัก</button></label>
       <div class="full" id="t-occs"></div>
       <label>วันที่เข้าพัก</label><input id="t-since" type="date" value="${esc(t.since)}">
+      <label>วันสิ้นสัญญา</label><div><input id="t-end" type="date" value="${esc(t.endDate || '')}" style="width:100%"><div class="note">ไม่บังคับ · ว่าง = อยู่ต่อเรื่อยๆ ไม่เตือน</div></div>
       <label>ค่าเช่า/เดือน</label><input id="t-rent" type="number" min="0" step="100" value="${t.rent ?? roomRent(t.room)}">
       <div class="full rate-box"><b>💧⚡ อัตราค่าน้ำ-ค่าไฟ ของห้อง/สัญญานี้</b>
         <div class="rate-row"><label for="t-wrate">💧 ค่าน้ำประปา</label><input id="t-wrate" type="number" min="0" step="0.5" value="${defRates(t).water}"><span>บาท/หน่วย</span><span class="note" id="t-wdef"></span></div>
@@ -215,7 +217,7 @@ export function openTenantForm(t, done) {
     const occCount = occs.filter(o => o.name.trim() || o.idNo.trim() || o._new).length;
     if (occCount > maxOcc) return $('#terr').textContent = `ผู้พักร่วมได้ไม่เกิน ${maxOcc} คนต่อห้อง (ตอนนี้ ${occCount} คน)`;
     const rec = { ...t, id: t.id || uid('t-'), room: v('t-room'), name: v('t-name'), phone: v('t-phone'), address: v('t-addr'), idNo: v('t-idno'), birthDate: v('t-birth'),
-      occupants: [], since: v('t-since'), rent: Number(v('t-rent')) || 0,
+      occupants: [], since: v('t-since'), endDate: v('t-end'), rent: Number(v('t-rent')) || 0,
       wRate: v('t-wrate') === '' ? null : Number(v('t-wrate')), eRate: v('t-erate') === '' ? null : Number(v('t-erate')),
       deposit: Number(v('t-dep')) || 0, rentAdvance: Number(v('t-adv')) || 0, lang: v('t-lang'),
       fridge: Number(v('t-fridge')) || 0, parkingFee: Number(v('t-park')) || 0, note: v('t-note'), active: true };
@@ -257,7 +259,7 @@ export async function moveOut(t, done) {
   let items = [{ name: '', amount: '' }];
   const box = openModal(`<h3>ย้ายออก — ห้อง ${t.room}</h3><p style="margin-top:-8px">${esc(t.name)}</p>
     <form class="form" onsubmit="return false">
-      <label>วันที่ย้ายออก</label><input id="mo-date" type="date" value="${new Date().toISOString().slice(0, 10)}">
+      <label>วันที่ย้ายออก</label><input id="mo-date" type="date" value="${esc(t.notice?.outDate || M.isoDay())}">${t.notice?.outDate ? '<span></span><span class="note">เติมจากวันที่แจ้งออก แก้ได้</span>' : ''}
     </form>
     <table class="tbl" style="margin:12px 0"><thead><tr><th>มิเตอร์</th><th class="n">เลขเดิม</th><th class="n">เลขตอนออก</th><th class="n">หน่วย</th><th class="n">ราคา/หน่วย</th><th class="n">เงิน</th></tr></thead><tbody>
       <tr><td>น้ำประปา</td><td class="n"><input id="mo-wp" type="number" value="${last.w ?? ''}"></td><td class="n"><input id="mo-wc" type="number" placeholder="เลขใหม่"></td><td class="n" id="mo-wu">-</td><td class="n">${rt.water}</td><td class="n" id="mo-wa">-</td></tr>
@@ -406,8 +408,8 @@ export default {
       <button data-flt="old" class="${filter === 'old' ? 'on' : ''}">ย้ายออกแล้ว (${cnt.old})</button></div>
     <div class="scroll"><table class="tbl"><thead><tr><th>ห้อง</th><th>ชื่อ</th><th>โทร</th><th>${filter === 'old' ? 'เข้า – ออก' : 'เข้าพัก'}</th><th class="n">ค่าเช่า</th><th class="n">ประกัน</th><th class="n">ตู้เย็น</th><th class="n">ค่าจอด</th><th>ที่จอด</th><th>บัตร</th><th>LINE</th><th>หมายเหตุ</th></tr></thead><tbody>
     ${list.map(t => { const r = db.get('rooms', t.room);
-      const miss = M.missingText(t);
-      return `<tr class="click" data-t="${t.id}"><td><b>${t.room}</b></td><td>${esc(t.name)}${t.occupants?.length ? ` <span class="note">+${t.occupants.length}</span>` : ''}${miss ? ` <span class="pill warn" title="${esc(miss)}">⚠️ ${esc(miss)}</span>` : ''}</td><td>${esc(t.phone)}</td>
+      const miss = M.missingText(t), lv = M.leaveInfo(t);
+      return `<tr class="click" data-t="${t.id}"><td><b>${t.room}</b></td><td>${esc(t.name)}${t.occupants?.length ? ` <span class="note">+${t.occupants.length}</span>` : ''}${miss ? ` <span class="pill warn" title="${esc(miss)}">⚠️ ${esc(miss)}</span>` : ''}${lv ? ' ' + leavePill(lv) : ''}</td><td>${esc(t.phone)}</td>
       <td>${thDate(t.since)}${filter === 'old' ? ' – ' + thDate(t.moveOut) : ''}</td>
       <td class="n">${fmt0(t.rent ?? r?.rent)}</td><td class="n">${t.deposit ? fmt0(t.deposit) : '-'}</td><td class="n">${t.fridge ? fmt0(t.fridge) : '-'}</td><td class="n">${t.parkingFee ? fmt0(t.parkingFee) : '-'}</td>
       <td>${t.active ? M.slotsOf(t.room).map(s => s.id).join(', ') : ''}</td><td>${t.idPhoto ? '✅' : (t.idNo ? '<span class="pill warn">มีเลข ไม่มีรูป</span>' : '<span class="pill bad">ไม่มี</span>')}</td>
