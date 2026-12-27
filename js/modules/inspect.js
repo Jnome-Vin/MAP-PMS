@@ -32,6 +32,7 @@ const CSS = `
 .ins-bd .ct-pgno{font-size:12px;color:#5a6c7e;text-align:right;margin:2px 0 -6px}
 `;
 const ZKEY = 'mappms.inspZoom';
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 export function openInspect({ C, docOf, onChange }) {
   C.insp = K.inspOf(C);
@@ -104,7 +105,11 @@ export function openInspect({ C, docOf, onChange }) {
   bd.addEventListener('click', e => {
     const ck = e.target.closest('[data-ck]');
     if (ck) {
-      if (ck.dataset.ck === 'ph') I.phase = ck.dataset.v;
+      if (ck.dataset.ck === 'ph') {
+        I.phase = ck.dataset.v;
+        if (I.phase === 'after' && !I.date) I.date = today();
+        syncTicks(); changed(); render(); return;
+      }
       else { const it = I.items[+ck.dataset.i]; it.s = it.s === ck.dataset.v ? '' : ck.dataset.v; }
       syncTicks(); changed(); return;
     }

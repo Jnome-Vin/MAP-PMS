@@ -60,6 +60,7 @@ export async function openContract(tIn = {}, done) {
   const firstRoom = (vacant.find(r => r.kind === 'room') || vacant[0]).id;   // ห้องพักว่างห้องแรก (ไม่ใช่สำนักงาน/ซักผ้า)
   let t = isNew ? { ...blank(vacant.some(r => r.id === tIn.room) ? tIn.room : firstRoom), ...tIn, id: uid('t-') } : db.get('tenants', tIn.id);
   const C = { ...K.defaults(t), birthDate: t.birthDate || '', address: t.address || '', ...(t.contract || {}) };
+  const oldDate = K.fixAutoDate(C, t.since);
   C.extras = (C.extras || []).map(x => ({ ...x }));
   C.photos = (C.photos || []).map(x => ({ ...x }));
   C.insp = K.inspOf(C);   // สำเนาใหม่ (แก้ในหน้าต่างนี้ไม่กระทบข้อมูลเดิมจนกว่าจะบันทึก)
@@ -94,7 +95,8 @@ export async function openContract(tIn = {}, done) {
       <div class="sec"><h4>🏠 2. รายละเอียดสัญญา <small>เติมจากข้อมูลผู้เช่าให้ก่อน แก้ได้</small></h4>
         <div class="g2">
           <div><label class="l">ห้อง</label>${isNew ? `<select class="f-red" id="c-room">${vacant.map(r => `<option ${r.id === C.room ? 'selected' : ''}>${r.id}</option>`).join('')}</select>` : `<input class="f-red" value="${esc(C.room)}" disabled>`}</div>
-          ${field('date', 'วันที่ทำสัญญา', 'f-blue', 'type="date"')}
+          <div>${field('date', 'วันที่ทำสัญญา', 'f-blue', 'type="date"').slice(5, -6)}${oldDate ? `<div class="auto">แก้จาก ${esc(K.fDate(oldDate))} เป็นวันเข้าพัก — ตรวจแล้วกดบันทึก</div>`
+            : isNew || t.contract ? '' : `<div class="auto">${t.since ? 'เติมจากวันเข้าพัก แก้ได้' : '⚠️ ไม่มีวันเข้าพัก กรุณากรอก'}</div>`}</div>
           <div><label class="l">จำนวนผู้พักอาศัย (คน)</label><input class="f-blue" id="c-occn" disabled><div class="auto">อัตโนมัติ: ผู้เช่า + ผู้อาศัยร่วม</div></div>
           ${field('minMonths', 'สัญญาขั้นต่ำ (เดือน)', 'f-red', 'inputmode="numeric"')}
           <div>${field('rent', 'ค่าเช่า/เดือน (บาท)', 'f-red', 'inputmode="numeric"').slice(5, -6)}<div class="auto" id="c-words"></div></div>
@@ -381,7 +383,7 @@ export async function openContract(tIn = {}, done) {
       occupants: outOcc, rent: Number(C.rent) || 0, deposit: Number(C.deposit) || 0, fridge: Number(C.fridgeFee) || 0,
       birthDate: C.birthDate || '', address: String(C.address || '').trim(),
       wRate: C.wRate === '' ? null : Number(C.wRate), eRate: C.eRate === '' ? null : Number(C.eRate),
-      contract: { ...C, savedAt: new Date().toISOString() } });
+      contract: { ...C, dateOk: true, savedAt: new Date().toISOString() } });
     if (isNew) {
       // ผู้เช่าเข้าใหม่: วันเข้าพัก = วันเข้าพักในสัญญา · ค่าที่จอดรายเดือนจากรายการ "ค่าที่จอด…" ในค่าเช่าอื่นๆ
       rec.active = true; rec.since = C.moveIn || C.date;

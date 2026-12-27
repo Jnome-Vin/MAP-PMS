@@ -45,7 +45,7 @@ export function defaults(t) {
   const extras = [];
   if (Number(t.parkingFee)) extras.push({ name: car.length ? `ค่าที่จอดรถยนต์${car.map(s => ' ' + s.id + (s.plate ? ' ทะเบียน ' + s.plate : '')).join(',')}` : 'ค่าที่จอดรถ', amt: String(t.parkingFee) });
   return {
-    lang: t.lang === 'en' ? 'en' : 'th', date: iso, room: t.room, phone: t.phone || '', tenantName: t.name || '', tenantId: t.idNo || '', faceCode: t.faceCode || '',
+    lang: t.lang === 'en' ? 'en' : 'th', date: t.since || '', room: t.room, phone: t.phone || '', tenantName: t.name || '', tenantId: t.idNo || '', faceCode: t.faceCode || '',
     minMonths: '6', rent: String(rent), firstMonth: since.slice(0, 7), mode: 'month', moveIn: since, firstDays: '', firstAmount: String(rent),
     depositNote: '', deposit: String(Number(t.deposit) || rent), clean: '1000',
     fridgeDoors: Number(t.fridge) ? '1' : '', fridgeFee: String(Number(t.fridge) || 0),
@@ -53,6 +53,18 @@ export function defaults(t) {
     keyRoom: '1', keyBath: '1', meterE: last?.e != null ? String(last.e) : '', meterW: last?.w != null ? String(last.w) : '',
     wRate: rt.water, eRate: rt.elec, extras, photos: [],
   };
+}
+// สัญญาที่บันทึกก่อนรุ่น 0.9.58 ถูกเติมวันที่ทำสัญญาเป็นวันที่เปิดหน้าต่าง (ไม่มี dateOk) → ใช้วันเข้าพักแทน
+// แก้เฉพาะที่วันที่ตรงกับวันที่กดบันทึกพอดี · วันที่อื่นถือว่าผู้ใช้กรอกเอง ห้ามแก้ทับ
+// คืนวันที่เดิมที่ถูกแทน หรือ '' ถ้าไม่ต้องแก้
+export function fixAutoDate(C, since) {
+  if (C.dateOk || !C.savedAt || !since || !(String(C.date || '') > since)) return '';
+  const s = new Date(C.savedAt), day = `${s.getFullYear()}-${String(s.getMonth() + 1).padStart(2, '0')}-${String(s.getDate()).padStart(2, '0')}`;
+  if (C.date !== day) return '';
+  const old = C.date;
+  if (C.insp?.phase === 'after' && !C.insp.date) C.insp = { ...C.insp, date: old };   // ใบตรวจหลังเช่าคงวันที่ตรวจเดิม
+  C.date = since;
+  return old;
 }
 const extraList = C => (C.extras || []).filter(x => has(x.name) || has(x.amt));
 export const total = C => ['firstAmount', 'deposit', 'clean', 'fridgeFee', 'motoFee'].reduce((a, k) => a + (Number(C[k]) || 0), 0) + extraList(C).reduce((a, x) => a + (Number(x.amt) || 0), 0);
@@ -181,7 +193,7 @@ function contentEN(C, x) {
 export function inspOf(C) {
   const s = C.insp || {}, arr = (a, n) => Array.from({ length: n }, (_, i) => String(a?.[i] ?? ''));
   const mk = k => (s.marks?.[k] || []).map(m => [Number(m[0]) || 0, Number(m[1]) || 0]);
-  return { phase: s.phase === 'after' ? 'after' : 'before', bed: arr(s.bed, 8), bath: arr(s.bath, 3), bal: arr(s.bal, 3),
+  return { phase: s.phase === 'after' ? 'after' : 'before', date: String(s.date || ''), bed: arr(s.bed, 8), bath: arr(s.bath, 3), bal: arr(s.bal, 3),
     marks: { bed: mk('bed'), bath: mk('bath'), bal: mk('bal') },
     items: Array.from({ length: 9 }, (_, i) => ({ s: ['ok', 'ng'].includes(s.items?.[i]?.s) ? s.items[i].s : '', l: arr(s.items?.[i]?.l, 2) })),
     item10: String(s.item10 || '') };
@@ -191,7 +203,7 @@ function checklist(C, t, en) {
   return [
     { k: 'page', fill: 1, tag: 'insp' },
     { k: 'group', blocks: [{ k: 'p', center: 1, runs: [{ t: t.title + ' ', b: 1 }, { ...V(C.room, 'red', 6), b: 1 }] },
-      { k: 'check', phase: I.phase, before: t.before, after: t.after, date: [T(t.date + ' '), V(fDate(C.date, en), 'blue', 24)] }] },
+      { k: 'check', phase: I.phase, before: t.before, after: t.after, date: [T(t.date + ' '), V(fDate(I.phase === 'after' ? I.date || C.date : C.date, en), 'blue', 24)] }] },   // ก่อนเช่า = วันทำสัญญา · หลังเช่า = วันที่ตรวจ
     { k: 'room1', label: t.bed, lines: 8, txt: I.bed, marks: I.marks.bed },
     { k: 'p', center: 1, runs: [C_(t.hint, 'red')] },
     { k: 'room2', labels: [t.bath, t.bal], lines: 3, txt: [I.bath, I.bal], marks: [I.marks.bath, I.marks.bal] },
