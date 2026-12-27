@@ -5,7 +5,7 @@ import { esc, fmt0, thDate, periodLabel } from '../core/ui.js';
 import { openTenantForm, moveOut, photoThumb, openTenantHistory, cancelMoveOut, printRefund } from './tenants.js';
 import { openPayment, openPaymentDetail, hasSlipIssue } from './billing.js';
 import { occ } from '../core/idcard.js';
-import { openNotice, leavePill } from './leaving.js';
+import { openNotice, leavePill, LEAVE_IC } from './leaving.js';
 
 let floor = 2, sel = null;
 const TOP = [6, 7, 8, 'stair', 9], BOTTOM = [5, 4, 3, 2, 1];
@@ -26,8 +26,8 @@ const STAIR = `<div class="stair" role="img" aria-label="บันได มี�
 const at_ = (html, col, row) => html.replace('<div', `<div style="grid-column:${col};grid-row:${row}"`);
 
 // ⚠️ ยังไม่มีรูปบัตร / ข้อมูลไม่ครบ (ชี้เมาส์เพื่อดูว่าขาดอะไร)
-// 📤 แจ้งออก · 📅 มีวันสิ้นสัญญา
-const leave = t => { const i = M.leaveInfo(t); return i ? `<span title="${i.kind === 'notice' ? 'แจ้งออก' : 'สิ้นสัญญา'} ${thDate(i.date)}">${i.kind === 'notice' ? '📤' : '📅'}</span>` : ''; };
+// คนลากกระเป๋า = แจ้งออก · 📅 มีวันสิ้นสัญญา
+const leave = t => { const i = M.leaveInfo(t); return i ? `<span class="${i.kind === 'notice' ? 'lv' : ''}" title="${i.kind === 'notice' ? 'แจ้งออก' : 'สิ้นสัญญา'} ${thDate(i.date)}">${i.kind === 'notice' ? LEAVE_IC : '📅'}</span>` : ''; };
 const warn = t => { const m = M.missingText(t); return m ? `<span class="warn-ic" title="${esc(m)}">⚠️</span>` : ''; };
 
 function cell(r) {
@@ -106,7 +106,7 @@ function detail(id) {
     <div class="scroll" style="max-height:220px;margin-top:6px"><table class="tbl">${M.stays(id).map(p =>
     `<tr class="click" data-past="${p.id}"><td style="white-space:normal">${esc(p.name)}${p.active ? ' <span class="pill ok">ปัจจุบัน</span>' : ''}</td>
       <td class="note" style="white-space:normal">${thDate(p.since)} – ${p.active ? 'ปัจจุบัน' : thDate(p.moveOut)}<br>${M.stayText(p.since, p.active ? null : p.moveOut)}</td></tr>`).join('')}</table></div></details>` : ''}
-  <div class="acts">${t ? `<button class="btn pri" data-a="bill">บิลของห้องนี้</button><button class="btn" data-a="edit">แก้ไขผู้เช่า</button><button class="btn" data-a="contract">📝 สัญญาเช่า</button><button class="btn" data-a="notice">📤 ${t.notice ? 'แก้ไขแจ้งออก' : 'แจ้งออก'}</button><button class="btn" data-a="out">ย้ายออก</button>`
+  <div class="acts">${t ? `<button class="btn pri" data-a="bill">บิลของห้องนี้</button><button class="btn" data-a="edit">แก้ไขผู้เช่า</button><button class="btn" data-a="contract">📝 สัญญาเช่า</button><button class="btn" data-a="notice">${LEAVE_IC} ${t.notice ? 'แก้ไขแจ้งออก' : 'แจ้งออก'}</button><button class="btn" data-a="out">ย้ายออก</button>`
     : `<button class="btn pri" data-a="in">+ ผู้เช่าเข้าใหม่</button>${r.kind !== 'room' ? '<button class="btn" data-a="bill">บิล/มิเตอร์</button>' : ''}${M.pastTenantsOf(id)[0] ? `<button class="btn" data-a="undo" title="ใช้เมื่อกดย้ายออกผิด">↩ ยกเลิกการย้ายออก (${esc(M.pastTenantsOf(id)[0].name)})</button>` : ''}${M.pastTenantsOf(id)[0]?.moveOutDoc ? '<button class="btn" data-a="refund">🖨️ เอกสารคืนเงิน</button>' : ''}`}</div>`;
 }
 
@@ -129,7 +129,7 @@ export default {
     el.innerHTML = `
     <div class="top"><h2>ผังห้อง</h2>
       <div class="seg">${floors.map(f => `<button data-f="${f}" class="${f === floor ? 'on' : ''}">ชั้น ${f}</button>`).join('')}</div></div>
-    <div class="legend"><span><i style="background:var(--ok-soft);border:1px solid var(--ok)"></i>ไม่มีค้าง</span><span><i style="background:var(--warn-soft);border:1px solid var(--warn)"></i>รอชำระ</span><span><i style="background:var(--bad-soft);border:1px solid var(--bad)"></i>ค้างชำระ</span><span><i style="background:var(--idle-soft);border:1px solid var(--idle)"></i>ว่าง / ส่วนกลาง</span><span>🧊 ตู้เย็น · 🏍️ มอไซค์ · 🚗 รถยนต์ · 📤 แจ้งออก · 📅 สิ้นสัญญา · ⚠️ ยังไม่มีรูปบัตร / ข้อมูลไม่ครบ</span></div>
+    <div class="legend"><span><i style="background:var(--ok-soft);border:1px solid var(--ok)"></i>ไม่มีค้าง</span><span><i style="background:var(--warn-soft);border:1px solid var(--warn)"></i>รอชำระ</span><span><i style="background:var(--bad-soft);border:1px solid var(--bad)"></i>ค้างชำระ</span><span><i style="background:var(--idle-soft);border:1px solid var(--idle)"></i>ว่าง / ส่วนกลาง</span><span>🧊 ตู้เย็น · 🏍️ มอไซค์ · 🚗 รถยนต์ · ${LEAVE_IC} แจ้งออก · 📅 สิ้นสัญญา · ⚠️ ยังไม่มีรูปบัตร / ข้อมูลไม่ครบ</span></div>
     <div class="layout">${body}<div class="card detail">${detail(sel)}</div></div>`;
 
     el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { floor = +b.dataset.f; sel = null; this.render(el, nav); });

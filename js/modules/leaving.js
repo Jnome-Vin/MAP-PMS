@@ -14,15 +14,17 @@ const CSS = `
 @media print{.modal-box.lv-blink,.lv-blink .lv-h{animation:none;box-shadow:none}}
 `;
 
+// รูปคนลากกระเป๋า = แจ้งออก (ขนาดตามตัวอักษร · บนการ์ดห้องใหญ่กว่า ดู .leave-ic ใน app.css)
+export const LEAVE_IC = '<img class="leave-ic" src="assets/leaving.png" alt="แจ้งออก">';
 const daysTxt = i => i.days > 0 ? `อีก ${i.days} วัน` : i.days === 0 ? 'วันนี้' : `เลยมา ${-i.days} วัน`;
-export const leavePill = i => `<span class="pill ${i.over ? 'bad' : i.soon ? 'warn' : 'info'}" style="white-space:normal">${i.kind === 'notice' ? '📤 ออก' : '📅 สิ้นสัญญา'} ${thDate(i.date)} · ${daysTxt(i)}</span>`;
+export const leavePill = i => `<span class="pill ${i.over ? 'bad' : i.soon ? 'warn' : 'info'}" style="white-space:normal">${i.kind === 'notice' ? LEAVE_IC + ' ออก' : '📅 สิ้นสัญญา'} ${thDate(i.date)} · ${daysTxt(i)}</span>`;
 
 // ---------- แจ้งออก ----------
 export function openNotice(t, done) {
   const today = M.isoDay(), n = t.notice || {};
   const date0 = n.date || today;
   let touched = !!n.outDate;   // ผู้ใช้กำหนดวันย้ายออกเองแล้ว → ไม่เติมทับ
-  const box = openModal(`<h3>📤 แจ้งออก — ห้อง ${esc(t.room)}</h3><p style="margin-top:-8px">${esc(t.name)}</p>
+  const box = openModal(`<h3>${LEAVE_IC} แจ้งออก — ห้อง ${esc(t.room)}</h3><p style="margin-top:-8px">${esc(t.name)}</p>
     <form class="form" onsubmit="return false">
       <label class="req">วันที่แจ้งออก</label><input id="nt-date" type="date" value="${esc(date0)}">
       <label class="req">วันที่จะย้ายออก</label><input id="nt-out" type="date" value="${esc(n.outDate || M.noticeOutDate(date0))}">

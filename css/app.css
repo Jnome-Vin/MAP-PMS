@@ -191,6 +191,9 @@ button.pill.pay-btn:hover{filter:brightness(.95);box-shadow:0 1px 4px rgba(0,0,0
 /* ไอคอนในห้อง: ใหญ่ขึ้น และขึ้นบรรทัดใหม่เองเมื่อไม่พอ */
 .room .ic{display:flex;gap:6px;font-size:26px;line-height:1;flex-wrap:wrap;align-content:flex-end;margin-top:8px}
 .room .ic span{background:rgba(255,255,255,.85);border-radius:8px;padding:5px 8px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.leave-ic{height:1.6em;width:auto;vertical-align:-.4em}
+.room .ic span.lv{padding:0 8px}.room .ic .leave-ic{height:36px}
+.room.mini .leave-ic{height:28px;vertical-align:middle}
 .room .ic span small{font-size:15px;font-weight:600}
 .s-ok{background:var(--ok-soft);color:#14532d} .s-due{background:var(--warn-soft);color:#6b4000}
 .s-late{background:var(--bad-soft);color:#7a1d12} .s-vac{background:var(--idle-soft);color:#4b5560}
