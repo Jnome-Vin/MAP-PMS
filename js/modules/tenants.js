@@ -409,7 +409,7 @@ export default {
     <div class="scroll"><table class="tbl"><thead><tr><th>ห้อง</th><th>ชื่อ</th><th>โทร</th><th>${filter === 'old' ? 'เข้า – ออก' : 'เข้าพัก'}</th><th class="n">ค่าเช่า</th><th class="n">ประกัน</th><th class="n">ตู้เย็น</th><th class="n">ค่าจอด</th><th>ที่จอด</th><th>บัตร</th><th>LINE</th><th>หมายเหตุ</th></tr></thead><tbody>
     ${list.map(t => { const r = db.get('rooms', t.room);
       const miss = M.missingText(t), lv = M.leaveInfo(t);
-      return `<tr class="click" data-t="${t.id}"><td><b>${t.room}</b></td><td>${esc(t.name)}${t.occupants?.length ? ` <span class="note">+${t.occupants.length}</span>` : ''}${miss ? ` <span class="pill warn" title="${esc(miss)}">⚠️ ${esc(miss)}</span>` : ''}${lv ? ' ' + leavePill(lv) : ''}</td><td>${esc(t.phone)}</td>
+      return `<tr class="click" data-t="${t.id}"><td><b>${t.room}</b></td><td>${esc(t.name)}${t.occupants?.length ? ` <span class="note">+${t.occupants.length}</span>` : ''}${miss || lv ? `<div class="tags">${miss ? `<span class="pill warn" title="${esc(miss)}">⚠️ ${esc(miss)}</span>` : ''}${lv ? leavePill(lv) : ''}</div>` : ''}</td><td>${esc(t.phone)}</td>
       <td>${thDate(t.since)}${filter === 'old' ? ' – ' + thDate(t.moveOut) : ''}</td>
       <td class="n">${fmt0(t.rent ?? r?.rent)}</td><td class="n">${t.deposit ? fmt0(t.deposit) : '-'}</td><td class="n">${t.fridge ? fmt0(t.fridge) : '-'}</td><td class="n">${t.parkingFee ? fmt0(t.parkingFee) : '-'}</td>
       <td>${t.active ? M.slotsOf(t.room).map(s => s.id).join(', ') : ''}</td><td>${t.idPhoto ? '✅' : (t.idNo ? '<span class="pill warn">มีเลข ไม่มีรูป</span>' : '<span class="pill bad">ไม่มี</span>')}</td>

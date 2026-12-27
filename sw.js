@@ -1,9 +1,9 @@
 // Service worker: เก็บไฟล์แอปไว้ในเครื่องเพื่อเปิดใช้งานได้แม้ไม่มีอินเทอร์เน็ต
 // มีเน็ต → ดึงไฟล์ล่าสุดจาก server เสมอ (ได้เวอร์ชันใหม่ทันที) / ไม่มีเน็ตหรือช้าเกิน 4 วินาที → ใช้ไฟล์ในเครื่อง
 // เมื่อแก้ไฟล์ในแอป ให้เปลี่ยน VERSION ด้วย
-const VERSION = 'map-pms-v0.9.63';
+const VERSION = 'map-pms-v0.9.64';
 const SHELL = [
-  './', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'css/app.css', 'assets/logo.png', 'assets/brand-logo.png', 'assets/signature.png', 'assets/leaving.png', 'assets/fridge.svg', 'assets/payment-qr.png',
+  './', 'index.html', 'manifest.webmanifest', 'icons/favicon.png', 'icons/icon-192.png', 'css/app.css', 'assets/logo.png', 'assets/brand-logo.png', 'assets/signature.png', 'assets/leaving.png', 'assets/fridge.svg', 'assets/payment-qr.png',
   'assets/nav/dashboard.png', 'assets/nav/floorplan.png', 'assets/nav/parking.png', 'assets/nav/billing.png', 'assets/nav/tenants.png', 'assets/nav/reports.png', 'assets/nav/users.png',
   'js/main.js', 'js/core/config.js', 'js/core/ui.js', 'js/core/db.js', 'js/core/api.js', 'js/core/auth.js',
   'js/core/sync.js', 'js/core/model.js', 'js/core/docs.js', 'js/core/slip.js', 'js/core/idcard.js', 'js/core/print.js', 'js/core/printframe.js', 'js/core/incomeReport.js', 'js/core/zip.js', 'js/core/contract.js', 'js/core/imgedit.js', 'js/core/meter.js', 'js/data/seed.js',
@@ -19,6 +19,7 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
+  if (url.pathname.endsWith('.mp4') || url.pathname.endsWith('/birthday.html')) return;   // หน้าอวยพรวันเกิด (ผู้เช่าเปิดจาก LINE) ไม่เก็บในเครื่อง
   if (e.request.method !== 'GET' || url.hostname.endsWith('google.com') || url.hostname.endsWith('googleusercontent.com')) return;  // API ไม่แคช
   const same = url.origin === location.origin;
   if (!same && !url.hostname.includes('fonts.') && url.hostname !== 'cdn.jsdelivr.net') return;   // ฟอนต์ + ตัวอ่าน QR (jsQR) เก็บไว้ใช้ตอน offline

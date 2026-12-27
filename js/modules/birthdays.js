@@ -1,6 +1,6 @@
 // วันเกิดผู้เช่า: เตือนเมื่อเปิดโปรแกรม (วันละครั้ง) รายชื่อคนที่เกิดเดือนนี้ + ระยะเวลาเช่า
 // ติ๊ก "ไม่ต้องเตือนอีก 7 วัน" เพื่อเลื่อนการเตือน (จำแยกตามผู้ใช้และเครื่อง)
-// เฟสถัดไป: ส่งการ์ดอวยพรวันเกิดผ่าน LINE OA โดยใช้ข้อมูลชุดเดียวกันนี้
+// การ์ดอวยพรทาง LINE OA ส่งจาก Google ทุกเช้า (backend/Birthday.gs) · เปิด/ปิดที่ ตั้งค่า → LINE OA
 import * as db from '../core/db.js';
 import * as M from '../core/model.js';
 import * as auth from '../core/auth.js';
@@ -21,10 +21,17 @@ export const missingBirthdays = () => db.all('tenants').filter(t => t.active && 
 
 const whenTxt = x => x.daysLeft === 0 ? '<span class="pill ok">🎂 วันนี้</span>' : x.daysLeft > 0 ? `<span class="pill info">อีก ${x.daysLeft} วัน</span>` : `<span class="pill idle">ผ่านมา ${-x.daysLeft} วัน</span>`;
 
+// ส่งอวยพรปีนี้แล้ว / ผูก LINE แล้ว (จะได้รับ) / ยังไม่ผูก
+export const birthdayLog = () => { const l = db.get('settings', 'birthdayLog')?.items; return Array.isArray(l) ? l : []; };
+const lineTxt = t => {
+  const s = birthdayLog().find(x => x.id === t.id && String(x.date).slice(0, 4) === String(new Date().getFullYear()));
+  return s ? (s.sent ? '🎁 ส่งแล้ว' : '⚠️ ส่งไม่สำเร็จ') : M.lineLinkOf(t.room) ? '✅' : '<span class="note">ยังไม่ผูก</span>';
+};
+
 export function birthdayTable(list) {
-  return `<div class="scroll" style="max-height:50vh"><table class="tbl"><thead><tr><th>วันเกิด</th><th>ห้อง</th><th>ชื่อ</th><th class="n">อายุ</th><th>เช่ามาแล้ว</th><th>โทร</th><th></th></tr></thead><tbody>
+  return `<div class="scroll" style="max-height:50vh"><table class="tbl"><thead><tr><th>วันเกิด</th><th>ห้อง</th><th>ชื่อ</th><th class="n">อายุ</th><th>เช่ามาแล้ว</th><th>โทร</th><th>LINE</th><th></th></tr></thead><tbody>
     ${list.map(x => `<tr><td>${x.day} ${TH_MONTH[+x.t.birthDate.slice(5, 7) - 1]}</td><td><b>${x.t.room}</b></td><td>${esc(x.t.name)}</td>
-      <td class="n">${x.age} ปี</td><td>${x.stay}</td><td>${esc(x.t.phone || '')}</td><td>${whenTxt(x)}</td></tr>`).join('')}</tbody></table></div>`;
+      <td class="n">${x.age} ปี</td><td>${x.stay}</td><td>${esc(x.t.phone || '')}</td><td>${lineTxt(x.t)}</td><td>${whenTxt(x)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 const key = () => 'bday:' + (auth.current()?.email || '');
@@ -38,7 +45,7 @@ export async function checkBirthdays() {
   const now = new Date();
   const box = openModal(`<h3>🎂 วันเกิดผู้เช่าเดือน${TH_MONTH[now.getMonth()]} ${now.getFullYear() + 543} (${list.length} คน)</h3>
     ${birthdayTable(list)}
-    <p class="note">เฟสถัดไป: ส่งการ์ด Happy Birthday ให้ผู้เช่าทาง LINE OA อัตโนมัติ</p>
+    <p class="note">✅ = ผูก LINE แล้ว จะได้รับการ์ดอวยพรช่วง 9–10 โมงของวันเกิด (เปิด/ปิดได้ที่ ตั้งค่า → LINE OA)</p>
     <div class="form-acts" style="justify-content:space-between;align-items:center">
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="bd-snooze"> ไม่ต้องเตือนอีก 7 วัน</label>
       <button class="btn pri" id="bd-ok">รับทราบ</button></div>`, { wide: true });

@@ -8,6 +8,7 @@ import { getApiUrl, setApiUrl, APP, isServerMode } from '../core/config.js';
 import { esc, toast, openModal, closeModal, confirmBox, thDate } from '../core/ui.js';
 import { randomString } from '../core/auth.js';
 import { printInFrame } from '../core/printframe.js';
+import { birthdayLog } from './birthdays.js';
 
 const num = (el, id) => Number(el.querySelector('#' + id).value) || 0;
 const val = (el, id) => el.querySelector('#' + id).value.trim();
@@ -125,6 +126,9 @@ export default {
         ${links.some(l => l.active !== false) ? `<table class="tbl" style="margin-top:8px"><thead><tr><th>ห้อง</th><th>ชื่อในระบบ</th><th>ชื่อ LINE</th><th>ผูกเมื่อ</th>${lineAdmin ? '<th></th>' : ''}</tr></thead><tbody>
           ${links.filter(l => l.active !== false).sort((a, b) => String(a.room).localeCompare(String(b.room))).map(l => `<tr><td><b>${esc(l.room)}</b></td><td>${esc(l.displayName || '')}</td><td>${esc(l.lineName || '-')}</td>
             <td class="note">${l.linkedAt ? thDate(l.linkedAt) : '-'}</td>${lineAdmin ? `<td><button class="btn sm danger" data-unlink="${esc(l.id)}">ยกเลิกการผูก</button></td>` : ''}</tr>`).join('')}</tbody></table>` : ''}
+        <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="bdon" ${db.get('settings', 'birthday')?.on === false ? '' : 'checked'}> 🎂 ส่งการ์ดอวยพรวันเกิดทาง LINE อัตโนมัติ (9–10 โมงของวันเกิด)</label>
+        <p class="note">ส่งให้ผู้เช่าหลักของห้องที่ผูก LINE แล้วและมีวันเกิดในระบบ · <a href="birthday.html" target="_blank" rel="noopener">ดูตัวอย่างภาษาไทย</a> · <a href="birthday.html?l=en" target="_blank" rel="noopener">อังกฤษ</a><br>
+          ${birthdayLog().length ? 'ส่งล่าสุด: ' + birthdayLog().slice(0, 5).map(x => `ห้อง ${esc(x.room)} ${thDate(x.date)} ${x.sent ? '✅' : '⚠️ ' + esc(x.error || 'ไม่สำเร็จ')}`).join(' · ') : 'ยังไม่เคยส่ง'}</p>
         <div class="form-acts"><button class="btn" id="codes">ดู/พิมพ์รหัสผูก LINE ของแต่ละห้อง</button></div></div>
 
       <div class="card" data-part="rooms"><b>จัดการห้อง</b> ${roomsOk ? '' : '<span class="pill idle">ยังไม่ได้รับสิทธิ์</span>'}
@@ -144,6 +148,7 @@ export default {
       minOn: $e('#minon').checked, minWaterUnits: num(el, 'mwu'), minElecUnits: num(el, 'meu') }); toast('บันทึกอัตราแล้ว'); };
     $e('#saveProp').onclick = async () => { await db.put('settings', { ...p, id: 'property', name: val(el, 'pname'), nameEn: val(el, 'pnameen'), address: val(el, 'paddr'), phone: val(el, 'pphone'), taxId: val(el, 'ptax'),
       promptpay: val(el, 'ppp'), billNote: val(el, 'pnote'), billNoteEn: val(el, 'pnoteen'), showQr: $e('#pqr').checked, claudeSlip: $e('#pclaude').checked }); toast('บันทึกแล้ว'); };
+    $e('#bdon').onchange = async e => { const on = e.target.checked; await db.put('settings', { ...db.get('settings', 'birthday'), id: 'birthday', on }); toast(on ? 'เปิดส่งอวยพรวันเกิดแล้ว' : 'ปิดส่งอวยพรวันเกิดแล้ว'); };
     $e('#auto').onchange = async e => { await sync.autoUpload(e.target.checked); toast(e.target.checked ? 'เปิดอัปโหลดอัตโนมัติ' : 'ปิดอัปโหลดอัตโนมัติ'); };
     $e('#testApi')?.addEventListener('click', async () => {
       const old = getApiUrl(); setApiUrl(val(el, 'apiurl'));

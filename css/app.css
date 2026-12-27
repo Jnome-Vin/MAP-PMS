@@ -251,6 +251,8 @@ svg.park{width:100%;height:auto;background:#fbfcfd;border:1px solid var(--line);
 .tbl th{position:sticky;top:0;background:#f0f3f6;text-align:left;font-weight:600;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:1}
 .tbl td{padding:6px 8px;border-bottom:1px solid #eef1f4;white-space:nowrap}
 .tbl td.n,.tbl th.n{text-align:right}
+.tbl .tags{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-top:4px}
+.tbl .tags .pill{white-space:nowrap!important}
 .tbl tr.click{cursor:pointer}
 .tbl tr.click:hover td{background:#f7fafc}
 .tbl input{width:80px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;text-align:right}
