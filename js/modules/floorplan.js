@@ -27,7 +27,7 @@ const at_ = (html, col, row) => html.replace('<div', `<div style="grid-column:${
 
 // ⚠️ ยังไม่มีรูปบัตร / ข้อมูลไม่ครบ (ชี้เมาส์เพื่อดูว่าขาดอะไร)
 // คนลากกระเป๋า = แจ้งออก · 📅 มีวันสิ้นสัญญา
-const leave = t => { const i = M.leaveInfo(t); return i ? `<span class="${i.kind === 'notice' ? 'lv' : ''}" title="${i.kind === 'notice' ? 'แจ้งออก' : 'สิ้นสัญญา'} ${thDate(i.date)}">${i.kind === 'notice' ? LEAVE_IC : '📅'}</span>` : ''; };
+const leave = t => { const i = M.leaveInfo(t); return i ? `<span class="${i.kind === 'notice' ? 'lv' : ''}" title="${i.kind === 'notice' ? 'แจ้งออก' : 'สิ้นสัญญา'} ${thDate(i.date)}">${i.kind === 'notice' ? LEAVE_IC + '<b class="mv">MOVE OUT</b>' : '📅'}</span>` : ''; };
 const warn = t => { const m = M.missingText(t); return m ? `<span class="warn-ic" title="${esc(m)}">⚠️</span>` : ''; };
 
 function cell(r) {
@@ -36,7 +36,7 @@ function cell(r) {
   const car = sl.some(s => s.zone === 'CAR'), moto = sl.filter(s => s.zone !== 'CAR').length;
   return `<div class="room ${M.ROOM_TXT[st][2]} ${sel === r.id ? 'sel' : ''}" data-room="${r.id}" title="${M.ROOM_TXT[st][0]}">
     <div><div class="no">${r.id}</div><div class="nm">${esc(t?.name || r.label || '— ว่าง —')}</div></div>
-    <div class="ic">${r.type === 'พัดลม' ? '<span title="ห้องพัดลม">🌀<small>พัดลม</small></span>' : ''}${t?.fridge ? '<span title="เช่าตู้เย็น">🧊</span>' : ''}${moto ? `<span title="ที่จอดมอไซค์">🏍️${moto > 1 ? `<small>×${moto}</small>` : ''}</span>` : ''}${car ? '<span title="ที่จอดรถยนต์">🚗</span>' : ''}${leave(t)}${warn(t)}</div></div>`;
+    <div class="ic">${r.type === 'พัดลม' ? '<span title="ห้องพัดลม">🌀<small>พัดลม</small></span>' : ''}${t?.fridge ? '<span class="fr" title="เช่าตู้เย็น"><img class="fridge-ic" src="assets/fridge.svg" alt="ตู้เย็น"></span>' : ''}${moto ? `<span title="ที่จอดมอไซค์">🏍️${moto > 1 ? `<small>×${moto}</small>` : ''}</span>` : ''}${car ? '<span title="ที่จอดรถยนต์">🚗</span>' : ''}${leave(t)}${warn(t)}</div></div>`;
 }
 
 // ห้องขนาดเล็ก (ชั้น 1): เลขห้อง · ชื่อ ในบรรทัดเดียว
@@ -94,7 +94,7 @@ function detail(id) {
     <dt>น้ำ / ไฟ</dt><dd>฿${M.roomRates(r, t).water} / ฿${M.roomRates(r, t).elec} ต่อหน่วย${t && (t.wRate != null || t.eRate != null) ? ' <span class="note">(ตามสัญญา)</span>' : ''}</dd>
     ${t ? `<dt>เงินประกัน</dt><dd>฿${fmt0(t.deposit)}${M.depositUsed(t) ? ` <span class="note">(หักชำระบิลแล้ว ฿${fmt0(M.depositUsed(t))} · คงเหลือ ฿${fmt0(M.depositLeft(t))})</span>` : ''}${t.rentAdvance ? ` · ล่วงหน้า ฿${fmt0(t.rentAdvance)}` : ''}</dd>` : ''}
     ${t?.note ? `<dt>หมายเหตุ</dt><dd class="note">${esc(t.note)}</dd>` : ''}
-    <dt>ตู้เย็น</dt><dd>${t?.fridge ? `🧊 เช่า ฿${fmt0(t.fridge)}/เดือน` : 'ไม่ได้เช่า'}</dd>
+    <dt>ตู้เย็น</dt><dd>${t?.fridge ? `<img class="fridge-ic" src="assets/fridge.svg" alt="ตู้เย็น"> เช่า ฿${fmt0(t.fridge)}/เดือน` : 'ไม่ได้เช่า'}</dd>
     <dt>ค่าที่จอด</dt><dd>${t?.parkingFee ? `฿${fmt0(t.parkingFee)}/เดือน` : '-'}</dd>
     <dt>ที่จอดรถ</dt><dd><div class="chips">${sl.length ? sl.map(s => `<button class="chip" data-slot="${s.id}">${s.zone === 'CAR' ? '🚗' : '🏍️'} ${s.id}${s.plate ? ' · ' + esc(s.plate) : ''}</button>`).join('') : '-'}</div></dd>
     <dt>บิลล่าสุด</dt><dd>${last ? `${periodLabel(last.period, true)} · ฿${fmt0(M.calcBill(last).total)} ${M.billState(last) === 'internal' ? `<span class="pill idle">ส่วนกลาง</span>`
@@ -129,7 +129,7 @@ export default {
     el.innerHTML = `
     <div class="top"><h2>ผังห้อง</h2>
       <div class="seg">${floors.map(f => `<button data-f="${f}" class="${f === floor ? 'on' : ''}">ชั้น ${f}</button>`).join('')}</div></div>
-    <div class="legend"><span><i style="background:var(--ok-soft);border:1px solid var(--ok)"></i>ไม่มีค้าง</span><span><i style="background:var(--warn-soft);border:1px solid var(--warn)"></i>รอชำระ</span><span><i style="background:var(--bad-soft);border:1px solid var(--bad)"></i>ค้างชำระ</span><span><i style="background:var(--idle-soft);border:1px solid var(--idle)"></i>ว่าง / ส่วนกลาง</span><span>🧊 ตู้เย็น · 🏍️ มอไซค์ · 🚗 รถยนต์ · ${LEAVE_IC} แจ้งออก · 📅 สิ้นสัญญา · ⚠️ ยังไม่มีรูปบัตร / ข้อมูลไม่ครบ</span></div>
+    <div class="legend"><span><i style="background:var(--ok-soft);border:1px solid var(--ok)"></i>ไม่มีค้าง</span><span><i style="background:var(--warn-soft);border:1px solid var(--warn)"></i>รอชำระ</span><span><i style="background:var(--bad-soft);border:1px solid var(--bad)"></i>ค้างชำระ</span><span><i style="background:var(--idle-soft);border:1px solid var(--idle)"></i>ว่าง / ส่วนกลาง</span><span><img class="fridge-ic" src="assets/fridge.svg" alt="ตู้เย็น"> ตู้เย็น · 🏍️ มอไซค์ · 🚗 รถยนต์ · ${LEAVE_IC} แจ้งออก · 📅 สิ้นสัญญา · ⚠️ ยังไม่มีรูปบัตร / ข้อมูลไม่ครบ</span></div>
     <div class="layout">${body}<div class="card detail">${detail(sel)}</div></div>`;
 
     el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { floor = +b.dataset.f; sel = null; this.render(el, nav); });

@@ -110,7 +110,7 @@ function kpiDetail(kind, { unpaid, late }, nav, rerender) {
   }
   if (kind === 'fridge') {
     const list = db.all('tenants').filter(t => t.active && t.fridge).sort((a, b) => a.room.localeCompare(b.room));
-    title = '🧊 ตู้เย็นให้เช่า';
+    title = '<img class="fridge-ic" src="assets/fridge.svg" alt="ตู้เย็น"> ตู้เย็นให้เช่า';
     body = `<table class="tbl"><thead><tr><th>ห้อง</th><th>ผู้เช่า</th><th>โทร</th><th class="n">ค่าเช่าตู้เย็น/เดือน</th></tr></thead><tbody>${list.map(t =>
       roomRow({ id: t.room }, `<td><b>${t.room}</b></td><td>${esc(t.name)}</td><td>${esc(t.phone || '')}</td><td class="n">${fmt0(t.fridge)}</td>`)).join('')}</tbody>
       <tfoot><tr><td colspan="3"><b>รวม ${list.length} ตู้</b></td><td class="n"><b>${fmt0(sum(list, t => Number(t.fridge) || 0))}</b></td></tr></tfoot></table>`;

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="8 6 156 196"><defs><linearGradient id="s" x1="0" x2="1"><stop offset="0" stop-color="#7fd8bd"/><stop offset="1" stop-color="#68c4a9"/></linearGradient><linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a5f0d9"/><stop offset="1" stop-color="#8be3c9"/></linearGradient><linearGradient id="d" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9aecd3"/><stop offset="1" stop-color="#74d2b6"/></linearGradient></defs>
+<path d="M17 158h9v7q-5 4-9 0zM58 184h12v8q-6 4-12 0z" fill="#23282b"/>
+<path d="M11 48Q11 34 23 28L68 11Q77 8 85 12L128 37Q136 42 136 52V160L70 190Q64 192 58 188L16 160Q11 157 11 150Z" fill="url(#s)"/>
+<path d="M12 42Q14 33 23 28L68 11Q77 8 85 12L128 37Q133 40 135 46Q126 41 114 46L80 60Q66 66 63 80Q60 70 50 64L22 48Q14 44 12 42Z" fill="url(#t)"/>
+<path d="M65 84Q66 68 80 62L116 47Q134 41 134 58V158L76 185Q65 189 65 176Z" fill="#fff"/>
+<path d="M69 86Q70 72 82 66L117 51Q130 47 130 60V155L78 179Q69 182 69 173Z" fill="#6f746f"/>
+<path d="M69 86Q70 72 82 66L104 57V168L78 179Q69 182 69 173Z" fill="#8b908a"/>
+<path d="M69 163L104 148V168L78 179Q69 182 69 173Z" fill="#e6e8e6"/>
+<path d="M69 105L104 90V100L72 114L69 113ZM69 136L104 121V131L72 145L69 144Z" fill="#fff"/>
+<path d="M80 74Q86 60 98 68Q106 74 106 90Q90 90 80 74Z" fill="#f2b632"/><path d="M92 70Q102 70 106 90Q96 88 92 70Z" fill="#8bc53f"/>
+<circle cx="78" cy="95" r="10" fill="#e8312b"/><path d="M78 84l3 4 5-1-4 4 2 4-6-3-6 3 2-4-4-4 5 1z" fill="#2f9e3f"/>
+<circle cx="77" cy="128" r="9" fill="#e8312b"/><path d="M77 118l3 4 5-1-4 4 2 3-6-2-6 2 2-3-4-4 5 1z" fill="#2f9e3f"/>
+<circle cx="98" cy="114" r="9" fill="#3f9e46"/><ellipse cx="80" cy="160" rx="11" ry="10" fill="#f0a21c"/>
+<path d="M101 86Q102 72 113 65L148 47Q154 44 159 47L150 70 124 200Q117 203 110 198L103 193Q100 190 100 184Z" fill="#eef1f0"/>
+<path d="M112 92Q113 78 124 71L150 54Q163 46 163 62V154Q163 164 155 171L127 196Q112 207 112 188Z" fill="url(#d)"/>
+<path d="M116 92Q117 81 126 75L151 58Q158 54 160 60" fill="none" stroke="#c9f8e9" stroke-width="2.500" stroke-linecap="round"/>
+<ellipse cx="126" cy="138" rx="4.500" ry="9" fill="#5d6468"/><path d="M127 138l5 1 10-8" fill="none" stroke="#3f4549" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M132 137l9-7" stroke="#b9c0c3" stroke-width="1.600" stroke-linecap="round"/></svg>
