@@ -38,6 +38,7 @@ button.b{background:#5e35b1}
 <main class="pop">
   <h1 id="h"></h1>
   <video id="v" src="assets/birthday/happy-birthday.mp4" poster="assets/birthday/poster.jpg" autoplay muted loop playsinline preload="auto"></video>
+  <audio id="a" src="assets/birthday/happy-birthday.wav" loop preload="auto"></audio>
   <p class="wish" id="w"></p>
   <div class="acts"><button id="snd"></button><button class="b" id="again"></button></div>
   <div class="from"><img src="icons/favicon.png" alt=""><span id="f"></span></div>
@@ -51,14 +52,21 @@ const T = en ? {
   h: ['สุข', 'สันต์', 'วัน', 'เกิด', 'นะ!'], w: ['ขอให้ปีนี้เป็นปีที่ดีที่สุดของเธอ', 'มีความสุขมากๆ', 'สมหวังในทุกเรื่องเลย'],
   on: '🔊 เปิดเสียง', off: '🔇 ปิดเสียง', again: '↻ เล่นอีกครั้ง', f: 'มีชัย อพาร์ทเม้นท์',
 };
-const COL = ['#e6004c', '#e65100', '#a86a00', '#1b8a3a', '#0277bd', '#7b1fa2'], $ = id => document.getElementById(id), v = $('v');
+const COL = ['#e6004c', '#e65100', '#a86a00', '#1b8a3a', '#0277bd', '#7b1fa2'], $ = id => document.getElementById(id), v = $('v'), a = $('a');
 document.documentElement.lang = en ? 'en' : 'th';
 T.h.forEach((s, i) => { if (s === ' ') return $('h').append(' '); const e = document.createElement('span'); e.textContent = s; e.style.color = COL[i % 6]; e.style.animationDelay = i * .12 + 's'; $('h').append(e); });
 T.w.forEach((s, i) => { const e = document.createElement('span'); e.textContent = s; e.style.color = ['#c2185b', '#7b1fa2', '#0277bd'][i]; $('w').append(e); });
 $('f').textContent = T.f; $('again').textContent = T.again;
-const label = () => $('snd').textContent = v.muted ? T.on : T.off; label();
-$('snd').onclick = () => { v.muted = !v.muted; v.play().catch(() => {}); label(); };
-$('again').onclick = () => { v.currentTime = 0; v.play().catch(() => {}); };
+// เพลงแยกจากคลิป (เสียงในคลิปเบามาก) · ลองเล่นทันที ถ้ามือถือไม่ยอม เพลงจะเริ่มเมื่อแตะหน้าจอครั้งแรก
+let off = false;   // ผู้ใช้กดปิดเสียงเอง → ไม่เปิดให้อีก
+const label = () => $('snd').textContent = a.paused ? T.on : T.off; label();
+a.onplay = a.onpause = label;
+const sing = () => a.play().catch(() => {});
+sing();
+$('snd').onclick = () => { if (a.paused) { off = false; sing(); } else { off = true; a.pause(); } };
+$('again').onclick = () => { v.currentTime = 0; a.currentTime = 0; v.play().catch(() => {}); off = false; sing(); };
+document.addEventListener('click', e => { if (!off && a.paused && !e.target.closest('button')) sing(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) a.pause(); else if (!off) sing(); });
 for (let i = 0; i < 26; i++) {
   const e = document.createElement('div'); e.className = 'bit'; e.textContent = ['🎈', '🎉', '⭐', '🎁', '💖', '✨'][i % 6];
   e.style.cssText = `left:${Math.random() * 100}vw;font-size:${14 + Math.random() * 18}px;animation-duration:${6 + Math.random() * 7}s;animation-delay:${-Math.random() * 12}s;--dx:${Math.random() * 80 - 40}px;--r:${Math.random() * 360 - 180}deg`;
