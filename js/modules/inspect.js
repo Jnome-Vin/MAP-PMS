@@ -1,7 +1,8 @@
 // หน้าต่างกรอกใบตรวจสภาพห้อง + จัดรูปแนบ (เปิดจากหน้าต่างสัญญาเช่า) — กรอกบนหน้าเอกสารจริง
-// 1. พิมพ์ข้อความบนเส้นไข่ปลา · กดบนผังห้องเพื่อมาร์ค ✕ สีแดง (กดซ้ำที่ ✕ เพื่อลบ)
+// 1. พิมพ์ข้อความบนเส้นไข่ปลา · กดบนผังห้องเพื่อมาร์ค ✕ สีแดง + เลขจุด (กดซ้ำที่ ✕ เพื่อลบ)
 // 2. ติ๊ก ปกติ / ไม่ปกติ และพิมพ์รายละเอียด
 // 3. รูปแนบวางอิสระ: ลากรูปย้ายที่ (ข้ามหน้าได้) · ลากมุมขวาล่างย่อ/ขยาย · พิมพ์คำอธิบายใต้ภาพ · เพิ่มหน้า · จัดอัตโนมัติ
+// ย้ายหน้าต่าง: ลากแถบหัวข้อ (core/ui.js) · แถบซูมลากที่ ⠿ ย้ายได้
 // แถบซูม − / + ปรับขนาดการแสดงผล (จำค่าไว้ในเครื่อง)
 import * as K from '../core/contract.js';
 
@@ -14,6 +15,7 @@ const CSS = `
 .ins-tip b{color:#1f4e79}
 .ins-bd{overflow:auto;background:#e9edf2;padding:8px 8px 70px;flex:1}
 .ins-zm{position:absolute;right:18px;bottom:16px;z-index:5;display:flex;align-items:center;gap:8px;background:#fff;border-radius:22px;padding:6px 14px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.ins-zm i{cursor:move;touch-action:none;user-select:none;font-style:normal;color:#8496a8;font-size:17px;padding:4px 2px 4px 0}
 .ins-zm button{border:0;background:none;font-size:18px;width:28px;height:28px;border-radius:50%;cursor:pointer;line-height:1}
 .ins-zm button:hover{background:#eef2f6}
 .ins-zm input{width:130px;accent-color:#2b3a8c}
@@ -21,6 +23,10 @@ const CSS = `
 .ins-bd .ct-pg{overflow:visible}
 .ins-bd img[data-room]{cursor:crosshair;outline:2px dashed rgba(238,0,0,.35);outline-offset:3px}
 .ins-bd img[data-room]:hover{outline-color:#e00}
+.ins-bd .ins-lb{position:relative}
+.ins-bd .ins-lb button{position:absolute;top:50%;transform:translateY(-50%);border:1px solid #e3b4b0;background:#fff;color:#b3261e;border-radius:7px;padding:3px 8px;font:13px/1.3 inherit;font-family:inherit;cursor:pointer;white-space:nowrap}
+.ins-bd .ins-lb button:hover{background:#fdecea}
+.ins-bd .ins-lb button[data-mk=undo]{left:0}.ins-bd .ins-lb button[data-mk=clear]{right:0}
 .ins-bd .ck[data-ck]{cursor:pointer;border-radius:4px;padding:0 3px;margin:0 -3px}
 .ins-bd .ck[data-ck]:hover{background:#fff1c2}
 .ins-bd .ct-free{outline:1.5px dashed #a9bccd;outline-offset:1px}
@@ -44,14 +50,26 @@ export function openInspect({ C, docOf, onChange }) {
       <button class="btn sm" type="button" data-auto title="วางรูปทั้งหมดใหม่ หน้าละ 4 รูป">↺ จัดรูปอัตโนมัติ</button>
       <button class="btn sm" type="button" data-addpg title="เพิ่มหน้ารูปแนบว่าง แล้วลากรูปไปวาง">+ เพิ่มหน้ารูป</button>
       <button class="btn pri" type="button" data-done>✔ เสร็จ</button></div>
-    <div class="ins-tip">✍️ <b>พิมพ์บนเส้นไข่ปลา</b> (ช่องสีเหลือง) · ✕ <b>กดบนผังห้อง</b> เพื่อมาร์คจุดที่ไม่ปกติ (กดที่ ✕ ซ้ำเพื่อลบ) · ☑ <b>กดที่ช่อง</b> ปกติ / ไม่ปกติ ·
+    <div class="ins-tip">✥ <b>ลากแถบหัวข้อ</b> เพื่อย้ายหน้าต่าง (ดับเบิลคลิก = กลับที่เดิม) · ✍️ <b>พิมพ์บนเส้นไข่ปลา</b> (ช่องสีเหลือง) · ✕ <b>กดบนผังห้อง</b> เพื่อมาร์คจุดที่ไม่ปกติ มีเลข 1, 2, 3 ให้ (<b>มาร์คผิด กดที่ ✕ นั้นอีกครั้งเพื่อลบ</b>) · ☑ <b>กดที่ช่อง</b> ปกติ / ไม่ปกติ ·
       🖼️ <b>ลากรูปไปวางตรงไหนก็ได้</b> (ข้ามหน้าได้) · <b>ลากมุม ◢ สีน้ำเงิน</b> เพื่อย่อ/ขยาย · พิมพ์คำอธิบายใต้ภาพ — บันทึกพร้อมสัญญาเมื่อกด 💾 บันทึก</div>
     <div class="ins-bd"><p style="padding:20px;color:#5a6c7e">กำลังโหลด…</p></div>
-    <div class="ins-zm"><button type="button" data-z="-1" title="ย่อ">−</button><input type="range" min="40" max="200" step="5" aria-label="ซูม"><button type="button" data-z="1" title="ขยาย">+</button><span></span></div></div>`;
+    <div class="ins-zm"><i title="ลากเพื่อย้ายแถบซูม">⠿</i><button type="button" data-z="-1" title="ย่อ">−</button><input type="range" min="40" max="200" step="5" aria-label="ซูม"><button type="button" data-z="1" title="ขยาย">+</button><span></span></div></div>`;
   document.body.appendChild(ov);
   const bd = ov.querySelector('.ins-bd'), zr = ov.querySelector('.ins-zm input'), zt = ov.querySelector('.ins-zm span');
   let timer;
   const changed = (structural = false) => { clearTimeout(timer); timer = setTimeout(() => onChange?.(structural), structural ? 0 : 300); };
+
+  // ---------- ย้ายแถบซูม (ไม่ให้บังเอกสาร) ----------
+  const zm = ov.querySelector('.ins-zm'), grip = zm.querySelector('i');
+  let zd = null;
+  grip.onpointerdown = e => { const r = zm.getBoundingClientRect(); zd = [e.clientX - r.left, e.clientY - r.top]; grip.setPointerCapture(e.pointerId); e.preventDefault(); };
+  grip.onpointermove = e => {
+    if (!zd) return;
+    const b = zm.parentElement.getBoundingClientRect(), top = bd.offsetTop + 4;
+    zm.style.right = Math.min(b.width - zm.offsetWidth - 4, Math.max(18, b.right - (e.clientX - zd[0]) - zm.offsetWidth)) + 'px';
+    zm.style.bottom = Math.min(b.height - zm.offsetHeight - top, Math.max(4, b.bottom - (e.clientY - zd[1]) - zm.offsetHeight)) + 'px';
+  };
+  grip.onpointerup = grip.onpointercancel = () => { zd = null; };
 
   // ---------- ซูม: 100% = ขนาดกระดาษจริง · ครั้งแรกพอดีความกว้างหน้าต่าง ----------
   let zoom = 0;
@@ -67,6 +85,15 @@ export function openInspect({ C, docOf, onChange }) {
   ov.querySelectorAll('[data-z]').forEach(b => b.onclick = () => setZoom(zoom + 10 * +b.dataset.z));
   bd.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); setZoom(zoom + (e.deltaY < 0 ? 10 : -10)); }, { passive: false });
 
+  // ปุ่มลบมาร์คข้างชื่อห้องใต้ผัง (เห็นเมื่อมีมาร์ค · ไม่พิมพ์ออก)
+  const markBtns = key => {
+    const lb = bd.querySelector(`img[data-room=${key}]`)?.nextElementSibling; if (!lb) return;
+    lb.classList.add('ins-lb'); lb.querySelectorAll('button').forEach(b => b.remove());
+    if (I.marks[key].length) lb.insertAdjacentHTML('beforeend', `<button type="button" data-mk="undo" data-key="${key}">↩ ลบจุดล่าสุด</button><button type="button" data-mk="clear" data-key="${key}">🗑 ล้างทุกจุด</button>`);
+  };
+  const drawMarks = key => { bd.querySelector(`img[data-room=${key}]`).src = K.roomPng(K.ROOMS[key], I.marks[key]); markBtns(key); changed(); };
+  const markPos = (img, e) => { const def = K.ROOMS[img.dataset.room], r = img.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * (def[0] + 4), (e.clientY - r.top) / r.height * (def[1] + 4)]; };
+
   const render = async () => {
     const st = bd.scrollTop;
     const html = await K.pagesHtml(await docOf(), { edit: true, only: ['insp', 'att'] });
@@ -74,6 +101,7 @@ export function openInspect({ C, docOf, onChange }) {
     // เลขหน้ารูปแนบ (ช่วยตอนลากข้ามหน้า)
     const fr = [...bd.querySelectorAll('.ct-free')];
     fr.forEach((a, i) => a.closest('.ct-pg')?.querySelector('.ct-atttl')?.insertAdjacentHTML('beforebegin', `<div class="ct-pgno">หน้ารูปแนบ ${i + 1}/${fr.length}${a.children.length ? '' : ' · หน้าว่าง (ไม่พิมพ์ออกจนกว่าจะมีรูป)'}</div>`));
+    Object.keys(K.ROOMS).forEach(markBtns);
     applyZoom(zoom || fitZoom()); bd.scrollTop = st;
   };
   render();
@@ -115,12 +143,23 @@ export function openInspect({ C, docOf, onChange }) {
     }
     const img = e.target.closest('img[data-room]');
     if (img) {
-      const key = img.dataset.room, def = K.ROOMS[key], r = img.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width * (def[0] + 4), y = (e.clientY - r.top) / r.height * (def[1] + 4);
-      const ms = I.marks[key], near = ms.findIndex(([a, b]) => Math.hypot(a - x, b - y) < 9);
-      if (near >= 0) ms.splice(near, 1); else ms.push([Math.round(x * 10) / 10, Math.round(y * 10) / 10]);
-      img.src = K.roomPng(def, ms); changed();
+      const key = img.dataset.room, ms = I.marks[key], [x, y] = markPos(img, e), hit = K.markAt(K.ROOMS[key], ms, x, y);
+      if (hit >= 0) ms.splice(hit, 1); else ms.push([Math.round(x * 10) / 10, Math.round(y * 10) / 10, K.nextMark(ms)]);
+      drawMarks(key); return;
     }
+    const mb = e.target.closest('[data-mk]');
+    if (mb) {
+      const ms = I.marks[mb.dataset.key];
+      if (mb.dataset.mk === 'undo') ms.pop();
+      else if (ms.length > 1 && !window.confirm(`ลบมาร์คทั้ง ${ms.length} จุดในผังนี้?`)) return;
+      else ms.length = 0;
+      drawMarks(mb.dataset.key);
+    }
+  });
+  bd.addEventListener('mousemove', e => {   // ชี้ที่มาร์ค = บอกว่ากดเพื่อลบ
+    const img = e.target.closest?.('img[data-room]'); if (!img) return;
+    const ms = I.marks[img.dataset.room], i = K.markAt(K.ROOMS[img.dataset.room], ms, ...markPos(img, e));
+    img.style.cursor = i >= 0 ? 'pointer' : ''; img.title = i >= 0 ? `กดเพื่อลบจุดที่ ${ms[i][2]}` : 'กดเพื่อมาร์คจุดที่ไม่ปกติ';
   });
 
   // ---------- รูปแนบวางอิสระ ----------

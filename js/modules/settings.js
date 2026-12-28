@@ -18,7 +18,7 @@ function passwordPrompt(title, html, extra = '') {
   return new Promise(resolve => {
     const ov = document.createElement('div');
     ov.style.cssText = 'position:fixed;inset:0;z-index:1000;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center';
-    ov.innerHTML = `<form class="card" style="width:min(440px,92vw);padding:18px" autocomplete="off">
+    ov.innerHTML = `<form class="card drag-box" style="width:min(440px,92vw);padding:18px" autocomplete="off">
       <h3 style="margin:0 0 8px">🔐 ${esc(title)}</h3><p style="margin:0 0 10px">${html}</p>
       <label style="display:block;font-size:13px;color:var(--muted)">รหัสผ่านของคุณ (${esc(auth.current()?.email || '')})</label>
       <input type="password" id="pp-pw" class="input" style="width:100%;margin-top:4px" autocomplete="current-password">${extra}

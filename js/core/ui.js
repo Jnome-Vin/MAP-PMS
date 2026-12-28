@@ -24,7 +24,8 @@ export function toast(msg, ms = 2600) {
 
 // sticky = ไม่ปิดเมื่อคลิกพื้นหลัง (ฟอร์มยาว เช่น ทำสัญญา — กันข้อมูลหายเพราะคลิกพลาด)
 export function openModal(html, { wide = false, sticky = false } = {}) {
-  const box = $('#modal-box'); box.className = 'modal-box' + (wide ? ' wide' : '');
+  const box = $('#modal-box'); if (!$('#modal').classList.contains('on')) box.style.translate = '';   // เปิดใหม่ = กลางจอ
+  box.className = 'modal-box' + (wide ? ' wide' : '');
   box.style.maxWidth = box.style.width = '';
   if (sticky) box.dataset.sticky = '1'; else delete box.dataset.sticky;
   box.innerHTML = `<button type="button" class="modal-print" title="พิมพ์ป๊อปอัปนี้ (A4)">🖨️</button>` + html;
@@ -39,6 +40,39 @@ document.addEventListener('click', e => {
   if (e.target.id === 'modal' && downOnBackdrop && !$('#modal-box').dataset.sticky) closeModal();
   downOnBackdrop = false;
 });
+
+// ---------- ลากหน้าต่างย้ายที่ ----------
+// จับที่แถบหัวข้อของหน้าต่างแล้วลาก · ดับเบิลคลิกแถบหัวข้อ = กลับที่เดิม · แถบหัวข้อไม่หลุดจอ (ลากกลับได้เสมอ)
+const DRAG = '.modal-box,.ins-box,.ie-box,.drag-box', BAR = '.ins-hd,h3';
+const NOGRAB = 'button,input,select,textarea,a,label,img,canvas,video,[contenteditable]';
+const phone = () => innerWidth < 700;   // มือถือ: หน้าต่างเต็มจอ ไม่ต้องลาก (กันเลื่อนจอไม่ได้)
+const shiftOf = b => (b.style.translate || '0 0').split(' ').map(v => parseFloat(v) || 0).concat(0).slice(0, 2);
+function dragBar(e) {
+  const box = e.target.closest?.(DRAG); if (!box || phone() || e.target.closest(NOGRAB)) return null;
+  const bar = box.querySelector(BAR); if (!bar) return null;
+  const r = box.getBoundingClientRect(), b = bar.getBoundingClientRect();
+  return b.bottom > r.top && e.clientY <= b.bottom && e.clientX < r.left + box.clientWidth ? box : null;
+}
+function moveBox(box, x, y) {
+  const [x0, y0] = shiftOf(box), r = box.getBoundingClientRect(), L = r.left - x0, T = r.top - y0;   // L,T = ตำแหน่งเดิมก่อนย้าย
+  x = Math.min(innerWidth - 160 - L, Math.max(160 - r.width - L, x));
+  y = Math.max(-T, Math.min(innerHeight - 56 - T, y));
+  box.style.translate = `${Math.round(x)}px ${Math.round(y)}px`;
+}
+document.addEventListener('pointerdown', e => {
+  const box = e.button === 0 && dragBar(e); if (!box) return;
+  const [x0, y0] = shiftOf(box), sx = e.clientX, sy = e.clientY;
+  const move = ev => { if (ev.pointerId !== e.pointerId) return; ev.preventDefault(); moveBox(box, x0 + ev.clientX - sx, y0 + ev.clientY - sy); };
+  const end = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    document.body.classList.remove('dragging');
+    removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+  };
+  e.preventDefault(); document.activeElement?.blur?.(); document.body.classList.add('dragging');
+  addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+});
+document.addEventListener('dblclick', e => { const box = dragBar(e); if (box) box.style.translate = ''; });
+addEventListener('resize', () => $$(DRAG).forEach(b => { if (!b.style.translate) return; if (phone()) b.style.translate = ''; else moveBox(b, ...shiftOf(b)); }));
 
 export function confirmBox(msg, okText = 'ยืนยัน') {
   return new Promise(res => {

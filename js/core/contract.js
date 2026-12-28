@@ -190,9 +190,12 @@ function contentEN(C, x) {
 }
 
 // ข้อมูลที่กรอกในใบตรวจสภาพห้อง: ข้อความบนเส้น · จุด ✕ บนผังห้อง (พิกัดในผัง) · ติ๊กปกติ/ไม่ปกติ + 2 บรรทัดต่อรายการ
+// เลขจุดถัดไป = เลขน้อยสุดที่ว่าง (ลบจุดผิดแล้วมาร์คใหม่ ได้เลขเดิม · จุดอื่นเลขไม่เปลี่ยน คำอธิบายที่พิมพ์ไว้จึงยังตรง)
+export const nextMark = ms => { let n = 1; while (ms.some(m => m[2] === n)) n++; return n; };
 export function inspOf(C) {
   const s = C.insp || {}, arr = (a, n) => Array.from({ length: n }, (_, i) => String(a?.[i] ?? ''));
-  const mk = k => (s.marks?.[k] || []).map(m => [Number(m[0]) || 0, Number(m[1]) || 0]);
+  // มาร์ค = [x, y, เลขจุด] · ข้อมูลเก่าที่ยังไม่มีเลข ให้เลขตามลำดับที่มาร์ค
+  const mk = k => { const out = []; for (const m of s.marks?.[k] || []) out.push([Number(m[0]) || 0, Number(m[1]) || 0, Number(m[2]) || nextMark(out)]); return out; };
   return { phase: s.phase === 'after' ? 'after' : 'before', date: String(s.date || ''), bed: arr(s.bed, 8), bath: arr(s.bath, 3), bal: arr(s.bal, 3),
     marks: { bed: mk('bed'), bath: mk('bath'), bal: mk('bal') },
     items: Array.from({ length: 9 }, (_, i) => ({ s: ['ok', 'ng'].includes(s.items?.[i]?.s) ? s.items[i].s : '', l: arr(s.items?.[i]?.l, 2) })),
@@ -262,7 +265,13 @@ export const ROOMS = {
 // วาดเป็นรูป (ใช้ทั้งหน้า A4 และไฟล์ Word) — เส้นคมและตรงกันทุกแบบ
 // key + edit = กดบนผังเพื่อมาร์ค ✕ (หน้าต่างกรอกใบตรวจสภาพห้อง)
 const roomSvg = (def, marks = [], key = '', edit = false) => `<img src="${roomPng(def, marks)}" alt=""${edit ? ` data-room="${key}"` : ''} style="width:${def[2]}mm;display:block;margin:0 auto">`;
-// marks = จุดที่ไม่ปกติ [x, y] ในหน่วยของผัง (รวมขอบ 2) → กากบาทสีแดงขนาดประมาณตัวอักษร
+// marks = จุดที่ไม่ปกติ [x, y, เลข] ในหน่วยของผัง (รวมขอบ 2) → กากบาทสีแดงขนาดประมาณตัวอักษร + เลขข้างๆ
+const markSide = (x, vw) => (x > vw - 20 ? -1 : 1);   // ชิดขอบขวา → เลขอยู่ซ้าย
+export const markAt = ([vw], ms, x, y) => {   // กดโดนจุดไหน (กากบาทหรือตัวเลข) · -1 = ไม่โดน
+  let best = -1, d0 = 9;
+  ms.forEach(([a, b], i) => { const d = Math.min(Math.hypot(a - x, b - y), Math.hypot(a + 14 * markSide(a, vw) - x, b - y) + 1); if (d < d0) { d0 = d; best = i; } });
+  return best;
+};
 export const roomPng = ([vw, vh, , rects], marks = [], k = 4) => {
   const c = document.createElement('canvas'); c.width = (vw + 4) * k; c.height = (vh + 4) * k;
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = '#000'; g.lineWidth = 1.4 * k / 2;
@@ -270,6 +279,12 @@ export const roomPng = ([vw, vh, , rects], marks = [], k = 4) => {
   g.strokeStyle = '#EE0000'; g.lineWidth = 1.8 * k; g.lineCap = 'round';
   const s = 6;
   for (const [x, y] of marks) { g.beginPath(); g.moveTo((x - s) * k, (y - s) * k); g.lineTo((x + s) * k, (y + s) * k); g.moveTo((x + s) * k, (y - s) * k); g.lineTo((x - s) * k, (y + s) * k); g.stroke(); }
+  g.font = `bold ${16 * k}px Arial, sans-serif`; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4 * k; g.strokeStyle = '#fff'; g.fillStyle = '#EE0000';
+  for (const [x, y, n] of marks) {
+    if (!n) continue;
+    const d = markSide(x, vw); g.textAlign = d > 0 ? 'left' : 'right';
+    g.strokeText(n, (x + 9 * d) * k, y * k); g.fillText(n, (x + 9 * d) * k, y * k);
+  }
   return c.toDataURL('image/png');
 };
 
